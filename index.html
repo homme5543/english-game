@@ -1,0 +1,2241 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Voca Hero! 영단어 용사 키우기</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Jua&family=Nanum+Gothic:wght@400;700;800&display=swap');
+
+        body {
+            font-family: 'Nanum Gothic', sans-serif;
+            background-color: #0f172a;
+            /* RPG-friendly dark theme */
+            color: #f8fafc;
+        }
+
+        .fancy-title {
+            font-family: 'Jua', sans-serif;
+        }
+
+        /* Hit particle animation */
+        @keyframes damageFloat {
+            0% {
+                transform: translateY(0) scale(1);
+                opacity: 1;
+            }
+
+            100% {
+                transform: translateY(-80px) scale(0.8);
+                opacity: 0;
+            }
+        }
+
+        .damage-particle {
+            position: absolute;
+            pointer-events: none;
+            animation: damageFloat 0.7s ease-out forwards;
+        }
+
+        /* Floating animation for companion pet */
+        @keyframes hoverPet {
+
+            0%,
+            100% {
+                transform: translateY(0) rotate(-2deg);
+            }
+
+            50% {
+                transform: translateY(-10px) rotate(3deg);
+            }
+        }
+
+        .animate-hover-pet {
+            animation: hoverPet 2.5s infinite ease-in-out;
+        }
+
+        /* Hero slash swing animation */
+        @keyframes slashAttack {
+            0% {
+                transform: scale(1) translateX(0);
+            }
+
+            20% {
+                transform: scale(1.05) translateX(15px) rotate(5deg);
+            }
+
+            100% {
+                transform: scale(1) translateX(0);
+            }
+        }
+
+        .animate-slash {
+            animation: slashAttack 0.2s ease-out;
+        }
+
+        /* Monster hit shake animation */
+        @keyframes monsterShake {
+
+            0%,
+            100% {
+                transform: translateX(0);
+            }
+
+            25% {
+                transform: translateX(-8px) rotate(-3deg);
+            }
+
+            75% {
+                transform: translateX(8px) rotate(3deg);
+            }
+        }
+
+        .animate-shake {
+            animation: monsterShake 0.15s ease-in-out;
+        }
+    </style>
+</head>
+
+<body class="min-h-screen flex flex-col justify-between overflow-x-hidden">
+
+    <!-- Top Navigation / Status Header -->
+    <header class="bg-indigo-950 text-white shadow-xl p-4 sticky top-0 z-50 border-b border-indigo-900">
+        <div class="max-w-6xl mx-auto flex flex-wrap justify-between items-center gap-2">
+            <div class="flex items-center space-x-2">
+                <i data-lucide="sword" class="w-8 h-8 text-amber-400 animate-pulse"></i>
+                <h1 class="text-2xl fancy-title tracking-wider text-amber-400">Voca Hero! 영단어 용사 키우기</h1>
+            </div>
+
+            <div class="flex items-center space-x-3">
+                <!-- User Status Info -->
+                <div id="userInfoDisplay"
+                    class="hidden bg-indigo-900 border border-indigo-700 px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5">
+                    <i data-lucide="shield-alert" class="w-4 h-4 text-amber-400"></i>
+                    <span id="displayStudentName">불러오는 중...</span>
+                </div>
+
+                <!-- Connection State Indicator -->
+                <div id="syncStatus"
+                    class="flex items-center text-2xs bg-indigo-950 border border-slate-800 text-slate-300 px-2 py-1 rounded-full gap-1">
+                    <span class="w-2 h-2 rounded-full bg-yellow-400 inline-block animate-ping" id="statusDot"></span>
+                    <span id="statusText">서버 연결 대기</span>
+                </div>
+
+                <!-- Teacher Admin Button -->
+                <button onclick="openModal('teacherModal')"
+                    class="bg-amber-500 hover:bg-amber-600 text-slate-950 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1 transition shadow-lg">
+                    <i data-lucide="settings" class="w-3.5 h-3.5"></i>
+                    <span>교사용 설정</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main RPG Arena & Upgrade Panel Container -->
+    <main class="max-w-6xl w-full mx-auto p-4 flex-grow grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+
+        <!-- LEFT PANEL: Dynamic RPG Battle Arena (5 Cols) -->
+        <section
+            class="lg:col-span-5 bg-slate-900 rounded-3xl p-5 shadow-2xl border-2 border-slate-800 flex flex-col justify-between relative overflow-hidden min-h-[520px]">
+            <!-- Arena Background Grid -->
+            <div
+                class="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-indigo-950/40 via-slate-950 to-slate-950 pointer-events-none z-0">
+            </div>
+
+            <!-- Stage Header & Progress -->
+            <div
+                class="z-10 flex justify-between items-center bg-slate-950/80 px-4 py-2 rounded-2xl border border-slate-800">
+                <span class="text-amber-400 font-extrabold text-sm flex items-center gap-1">
+                    <i data-lucide="shield" class="w-4 h-4"></i>
+                    <span id="displayStageNum">STAGE 1-1</span>
+                </span>
+                <!-- Active Offline reward flag -->
+                <span id="offlineEarningsBadge"
+                    class="hidden bg-purple-900/90 text-purple-200 border border-purple-500 px-2 py-0.5 rounded-full text-3xs font-bold animate-bounce">
+                    오프라인 골드 정산완료!
+                </span>
+            </div>
+
+            <!-- Total Currencies Widget -->
+            <div class="z-10 text-center my-2">
+                <p class="text-3xs text-slate-400 font-bold tracking-widest uppercase">보유 골드</p>
+                <div class="flex items-center justify-center gap-1">
+                    <span class="text-amber-400 text-2xl font-bold">🪙</span>
+                    <span id="goldCount" class="text-3xl font-black text-white tracking-tight">0</span>
+                    <span class="text-slate-400 font-bold text-xs">G</span>
+                </div>
+                <div class="flex items-center justify-center gap-2 mt-1">
+                    <span
+                        class="text-3xs text-emerald-400 font-bold bg-emerald-950/80 px-2 py-0.5 rounded-full border border-emerald-900">
+                        초당 자동 골드(DPS): +<span id="dpsCount">0</span>
+                    </span>
+                    <span
+                        class="text-3xs text-sky-400 font-bold bg-sky-950/80 px-2 py-0.5 rounded-full border border-sky-900">
+                        클릭 피해: <span id="clickPowerCount">1</span>
+                    </span>
+                </div>
+            </div>
+
+            <!-- Interactive Combat Arena Viewport -->
+            <div id="battleArena"
+                class="relative z-10 w-full h-64 border border-slate-800/80 rounded-2xl bg-slate-950/50 flex items-center justify-between px-6 cursor-pointer select-none overflow-hidden my-2"
+                onclick="handleArenaClick(event)">
+
+                <!-- Hero Render Component Wrapper -->
+                <div class="flex flex-col items-center justify-end h-full pb-4 w-1/3 relative">
+                    <!-- Floating Pet Companion -->
+                    <div id="companionPetContainer"
+                        class="absolute -top-1 left-2 w-14 h-14 z-20 animate-hover-pet hidden">
+                        <!-- Dynamic Companion SVG inside -->
+                        <svg viewBox="0 0 100 100" class="w-full h-full" id="petSvg"></svg>
+                    </div>
+
+                    <!-- Character Body Avatar -->
+                    <div id="heroCharacter" class="w-24 h-40 relative flex items-end">
+                        <svg viewBox="0 0 100 120" class="w-full h-full transition-transform duration-100"
+                            id="heroSvg"></svg>
+                    </div>
+                    <span id="heroNameTag"
+                        class="text-3xs bg-slate-800 border border-slate-700 px-2 py-0.5 rounded-full font-bold text-slate-300 mt-1">용사</span>
+                </div>
+
+                <!-- Central VS Battle Badge -->
+                <div class="flex flex-col items-center justify-center z-10 opacity-35 pointer-events-none">
+                    <span class="text-2xl font-black italic text-red-500">VS</span>
+                </div>
+
+                <!-- Monster Combatant Wrapper -->
+                <div class="flex flex-col items-center justify-end h-full pb-4 w-1/3">
+                    <div id="monsterContainer"
+                        class="w-24 h-36 flex items-end justify-center transition-transform duration-100">
+                        <svg viewBox="0 0 100 120" class="w-full h-full" id="monsterSvg"></svg>
+                    </div>
+                    <!-- Monster HP Tracker bar -->
+                    <div
+                        class="w-full bg-slate-950 border border-slate-800 rounded-full h-2 mt-2 relative overflow-hidden">
+                        <div id="monsterHpBar"
+                            class="bg-gradient-to-r from-red-500 to-rose-600 h-full transition-all duration-100"
+                            style="width: 100%"></div>
+                    </div>
+                    <span id="monsterNameTag" class="text-3xs text-red-400 font-extrabold mt-1">일반 슬라임</span>
+                </div>
+            </div>
+
+            <!-- Boss Battle Entry Activator -->
+            <div class="z-10 w-full mt-2">
+                <div class="flex justify-between items-center mb-1 text-2xs font-extrabold text-slate-400">
+                    <span>보스 도전까지 처치 진도</span>
+                    <span id="bossUnlockRatio">0 / 10</span>
+                </div>
+                <div class="w-full bg-slate-950 border border-slate-800 rounded-full h-3.5 relative overflow-hidden">
+                    <div id="bossProgressBar"
+                        class="bg-gradient-to-r from-amber-500 to-yellow-400 h-full transition-all duration-300"
+                        style="width: 0%"></div>
+                </div>
+
+                <button id="bossTriggerBtn" onclick="startBossBattle()"
+                    class="w-full mt-3 py-3 bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-700 hover:to-rose-700 text-white font-extrabold rounded-xl text-xs transition duration-200 border-2 border-red-500/50 shadow-lg shadow-red-950/50 hidden items-center justify-center gap-2 animate-pulse">
+                    <i data-lucide="skull" class="w-4 h-4"></i>
+                    <span>🚨 STAGE BOSS 보스 도전하기! 🚨</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- RIGHT PANEL: Action Quiz, Equipment Upgrades, Pets (7 Cols) -->
+        <section class="lg:col-span-7 flex flex-col gap-4">
+
+            <!-- Dynamic Navigation Tab Bar -->
+            <div
+                class="bg-slate-900 border border-slate-800 rounded-2xl p-1.5 shadow-xl grid grid-cols-3 sm:grid-cols-5 gap-1 z-10">
+                <button onclick="switchTab('quizTab')" id="quizTabBtn"
+                    class="py-2.5 text-center rounded-xl font-bold transition-all text-xs flex items-center justify-center gap-1 bg-amber-500 text-slate-950 col-span-1">
+                    <i data-lucide="sword" class="w-3.5 h-3.5"></i>
+                    <span>전투</span>
+                </button>
+                <button onclick="switchTab('gearTab')" id="gearTabBtn"
+                    class="py-2.5 text-center rounded-xl font-bold transition-all text-xs text-slate-400 hover:bg-slate-800 flex items-center justify-center gap-1 col-span-1">
+                    <i data-lucide="hammer" class="w-3.5 h-3.5"></i>
+                    <span>대장간</span>
+                </button>
+                <button onclick="switchTab('petTab')" id="petTabBtn"
+                    class="py-2.5 text-center rounded-xl font-bold transition-all text-xs text-slate-400 hover:bg-slate-800 flex items-center justify-center gap-1 col-span-1">
+                    <i data-lucide="cat" class="w-3.5 h-3.5"></i>
+                    <span>펫 소환</span>
+                </button>
+                <button onclick="switchTab('skillTab')" id="skillTabBtn"
+                    class="py-2.5 text-center rounded-xl font-bold transition-all text-xs text-slate-400 hover:bg-slate-800 flex items-center justify-center gap-1 col-span-1">
+                    <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                    <span>스킬</span>
+                </button>
+                <button onclick="switchTab('statsTab')" id="statsTabBtn"
+                    class="py-2.5 text-center rounded-xl font-bold transition-all text-xs text-slate-400 hover:bg-slate-800 flex items-center justify-center gap-1 col-span-2 sm:col-span-1">
+                    <i data-lucide="book-open" class="w-3.5 h-3.5"></i>
+                    <span>서고</span>
+                </button>
+            </div>
+
+            <!-- TAB 1: Combat Learning Quiz View -->
+            <div id="quizTab"
+                class="bg-slate-900 rounded-3xl p-6 shadow-xl border border-slate-800 flex-grow flex flex-col justify-between min-h-[440px]">
+
+                <!-- Boss Timer Visualizer (Visible during Boss Combat) -->
+                <div id="bossBattleTimerHeader"
+                    class="hidden bg-red-950/90 border border-red-800 p-3 rounded-2xl flex-col gap-1 mb-3 animate-pulse">
+                    <div class="flex justify-between text-xs text-red-200 font-extrabold">
+                        <span class="flex items-center gap-1">
+                            <i data-lucide="timer" class="w-4 h-4"></i>
+                            <span>보스 퇴치 제한시간</span>
+                        </span>
+                        <span id="bossTimeLimitCount">30.0초</span>
+                    </div>
+                    <div class="w-full bg-slate-950 rounded-full h-2 overflow-hidden border border-red-900">
+                        <div id="bossTimerBar"
+                            class="bg-gradient-to-r from-red-500 to-rose-600 h-full transition-all duration-100"
+                            style="width: 100%"></div>
+                    </div>
+                </div>
+
+                <!-- Learning Mode Label Header -->
+                <div class="flex justify-between items-center pb-3 border-b border-slate-800">
+                    <span class="text-indigo-400 font-bold text-xs flex items-center gap-1">
+                        <i data-lucide="info" class="w-3.5 h-3.5"></i>
+                        <span id="gradeLevelBadge">교과 영단어 3학년</span>
+                    </span>
+                    <span
+                        class="text-3xs bg-indigo-950 text-indigo-300 border border-indigo-900 px-2 py-0.5 rounded-full font-semibold">
+                        정복한 단어수: <span id="masteredTotalText">0</span>개
+                    </span>
+                </div>
+
+                <!-- Main Active Question Area -->
+                <div id="quizContainer" class="my-6 text-center">
+                    <p class="text-3xs text-indigo-300 font-extrabold uppercase tracking-widest mb-1">몬스터의 속성 약점 단어</p>
+                    <h2 id="quizWordEng" class="text-4xl font-extrabold text-amber-400 tracking-wider fancy-title mb-2">
+                        ...</h2>
+
+                    <!-- Sound Synthesizer Button -->
+                    <button onclick="speakTargetWord()"
+                        class="inline-flex items-center gap-1.5 text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold px-3 py-1 rounded-full border border-slate-700 transition">
+                        <i data-lucide="volume-2" class="w-3.5 h-3.5 text-amber-400"></i>
+                        <span>정확한 발음 듣기</span>
+                    </button>
+
+                    <!-- Answer Options Matrix - 정렬 및 번호 제거 개편 -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-6" id="choiceButtonsContainer">
+                        <button onclick="evaluateAnswer(0)"
+                            class="choice-btn p-3.5 bg-slate-950 hover:bg-indigo-950 border border-slate-800 hover:border-indigo-600 text-slate-300 hover:text-white font-extrabold rounded-xl text-center transition duration-150 flex items-center justify-center group">
+                            <span class="choice-text text-center w-full">Option 1</span>
+                        </button>
+                        <button onclick="evaluateAnswer(1)"
+                            class="choice-btn p-3.5 bg-slate-950 hover:bg-indigo-950 border border-slate-800 hover:border-indigo-600 text-slate-300 hover:text-white font-extrabold rounded-xl text-center transition duration-150 flex items-center justify-center group">
+                            <span class="choice-text text-center w-full">Option 2</span>
+                        </button>
+                        <button onclick="evaluateAnswer(2)"
+                            class="choice-btn p-3.5 bg-slate-950 hover:bg-indigo-950 border border-slate-800 hover:border-indigo-600 text-slate-300 hover:text-white font-extrabold rounded-xl text-center transition duration-150 flex items-center justify-center group">
+                            <span class="choice-text text-center w-full">Option 3</span>
+                        </button>
+                        <button onclick="evaluateAnswer(3)"
+                            class="choice-btn p-3.5 bg-slate-950 hover:bg-indigo-950 border border-slate-800 hover:border-indigo-600 text-slate-300 hover:text-white font-extrabold rounded-xl text-center transition duration-150 flex items-center justify-center group">
+                            <span class="choice-text text-center w-full">Option 4</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- ACTIVE SKILLS SECTION: Displays Equipped English Skills -->
+                <div class="mt-4 border-t border-slate-800 pt-4">
+                    <p
+                        class="text-3xs text-amber-400 font-extrabold uppercase tracking-widest mb-2 flex items-center gap-1">
+                        <i data-lucide="sparkles" class="w-3.5 h-3.5 animate-spin"></i>
+                        <span>🔥 장착된 영단어 비기 스킬 (전투 슬롯)</span>
+                    </p>
+                    <div id="skillsContainer" class="grid grid-cols-2 gap-2">
+                        <!-- Instantiated Dynamically via renderSkillsUI() -->
+                    </div>
+                </div>
+
+                <!-- Tip Informational Panel -->
+                <div
+                    class="bg-indigo-950/50 rounded-2xl p-3 flex items-start gap-2 border border-indigo-900/50 text-3xs text-indigo-200 mt-4">
+                    <i data-lucide="swords" class="w-4 h-4 text-amber-400 flex-shrink-0 mt-0.5"></i>
+                    <div>
+                        <p class="font-extrabold text-amber-400">약점 퀴즈 격파 및 스킬 장착 가이드</p>
+                        <p class="text-slate-400">퀴즈를 풀면 무작위 등급의 <span class="text-indigo-400">마법 스킬</span>을 획득하며, <span
+                                class="text-amber-300">[스킬] 탭</span>에서 직접 장착해야 전투에서 수동으로 시전할 수 있습니다.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 2: RPG Equipment Blacksmith Upgrade Shop -->
+            <div id="gearTab"
+                class="bg-slate-900 rounded-3xl p-6 shadow-xl border border-slate-800 flex-grow hidden flex-col justify-between min-h-[440px]">
+                <div>
+                    <h3 class="text-sm font-bold text-slate-300 flex items-center gap-1.5 mb-4">
+                        <i data-lucide="anvil" class="text-amber-400"></i>
+                        <span>대장간 무구 연마 & 캐릭터 외형 변환</span>
+                    </h3>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5" id="gearShopContainer">
+                        <!-- Upgrades generated dynamically to handle visual levels changes -->
+                    </div>
+                </div>
+                <p class="text-4xs text-slate-500 mt-4 text-center">※ 강화할 때마다 용사의 외형 일러스트가 점차 화려한 하이엔드 수호 성기사 형태로 무장됩니다.
+                </p>
+            </div>
+
+            <!-- TAB 3: Companion Pet Lab & Multipliers -->
+            <div id="petTab"
+                class="bg-slate-900 rounded-3xl p-6 shadow-xl border border-slate-800 flex-grow hidden flex-col justify-between min-h-[440px]">
+                <div>
+                    <h3 class="text-sm font-bold text-slate-300 flex items-center gap-1.5 mb-4">
+                        <i data-lucide="paw-print" class="text-indigo-400"></i>
+                        <span>소환수 소환 및 친밀도 연구실</span>
+                    </h3>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4" id="petListContainer">
+                        <!-- Dynamic Companion Pet inventory listing -->
+                    </div>
+                </div>
+                <div
+                    class="bg-indigo-950/40 p-3.5 rounded-2xl border border-indigo-900 mt-4 text-3xs text-slate-300 flex items-start gap-2">
+                    <i data-lucide="sparkles" class="w-4 h-4 text-amber-400"></i>
+                    <p><strong>활성화 버프 가이드:</strong> 소유 중인 가장 레벨이 높은 펫이 전장에 동반하며, 펫이 가해주는 추가 자동 공격 피해와 학습 수당 곱연산 혜택은 누적
+                        적용됩니다.</p>
+                </div>
+            </div>
+
+            <!-- TAB 4: Skill Custom Equip Lab (신규 추가된 스킬 연구소 탭) -->
+            <div id="skillTab"
+                class="bg-slate-900 rounded-3xl p-6 shadow-xl border border-slate-800 flex-grow hidden flex-col justify-between min-h-[440px]">
+                <div>
+                    <div class="flex justify-between items-center mb-2">
+                        <h3 class="text-sm font-bold text-slate-300 flex items-center gap-1.5">
+                            <i data-lucide="sparkles" class="text-amber-400 animate-pulse"></i>
+                            <span>영단어 마법 비기 연구소</span>
+                        </h3>
+                        <span
+                            class="text-5xs bg-amber-950 text-amber-400 border border-amber-900 px-2 py-0.5 rounded-full font-bold">확률
+                            기반 획득</span>
+                    </div>
+                    <p class="text-4xs text-slate-400 mb-4">학습 퀴즈를 풀고 흡수한 영단어 스킬을 전투 슬롯(최대 4개)에 배치해보세요.</p>
+
+                    <!-- Equipped Slots (4 slots) -->
+                    <div class="mb-5 bg-slate-950/40 p-3.5 rounded-2xl border border-slate-800">
+                        <h4
+                            class="text-3xs font-extrabold text-indigo-300 mb-2 uppercase tracking-wider flex items-center gap-1">
+                            <i data-lucide="layout-grid" class="w-3.5 h-3.5"></i>
+                            <span>장착된 마법 스킬 (전투용 슬롯)</span>
+                        </h4>
+                        <div class="grid grid-cols-4 gap-2" id="equippedSkillsGrid">
+                            <!-- Filled dynamically -->
+                        </div>
+                    </div>
+
+                    <!-- Acquired Skills Inventory list -->
+                    <div>
+                        <h4
+                            class="text-3xs font-extrabold text-indigo-300 mb-2 uppercase tracking-wider flex items-center gap-1">
+                            <i data-lucide="archive" class="w-3.5 h-3.5"></i>
+                            <span>보유한 영단어 스킬 마법 보관함</span>
+                        </h4>
+                        <div class="bg-slate-950 border border-slate-800 rounded-2xl p-3 max-h-48 overflow-y-auto grid grid-cols-1 gap-2"
+                            id="skillsInventoryGrid">
+                            <!-- Filled dynamically -->
+                        </div>
+                    </div>
+                </div>
+                <div
+                    class="grid grid-cols-4 gap-2 text-center text-5xs font-bold mt-4 bg-slate-950/60 p-2 rounded-xl border border-slate-800">
+                    <div class="text-slate-400">일반 (60%): ×15 피해</div>
+                    <div class="text-blue-400">희귀 (25%): ×25 피해</div>
+                    <div class="text-purple-400">영웅 (12%): ×40 피해</div>
+                    <div class="text-amber-400">전설 (3%): ×70 피해</div>
+                </div>
+            </div>
+
+            <!-- TAB 5: Core Educational Logs -->
+            <div id="statsTab"
+                class="bg-slate-900 rounded-3xl p-6 shadow-xl border border-slate-800 flex-grow hidden flex-col justify-between min-h-[440px]">
+                <div>
+                    <h3 class="text-sm font-bold text-slate-300 flex items-center gap-1.5 mb-3">
+                        <i data-lucide="bookmark-check" class="text-emerald-400"></i>
+                        <span>용사가 격파하고 해독한 고대 마법 단어 목록</span>
+                    </h3>
+
+                    <!-- Dynamic Vocab Mastered Grid list -->
+                    <div class="bg-slate-950 border border-slate-800 rounded-2xl p-4 max-h-56 overflow-y-auto mb-4"
+                        id="masteredVocabularyCatalog">
+                        <p class="text-xs text-slate-500 text-center py-10">아직 학습을 정복한 영단어 목록이 비어 있습니다.</p>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-3">
+                        <div class="bg-indigo-950/50 border border-indigo-900/50 rounded-xl p-2.5 text-center">
+                            <p class="text-4xs text-indigo-300 font-bold">누적 정답 수</p>
+                            <span id="statCorrectCount" class="text-lg font-black text-white">0</span>
+                        </div>
+                        <div class="bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-center">
+                            <p class="text-4xs text-slate-400 font-bold">오답 도전 횟수</p>
+                            <span id="statIncorrectCount" class="text-lg font-black text-slate-400">0</span>
+                        </div>
+                        <div class="bg-amber-950/50 border border-amber-900/50 rounded-xl p-2.5 text-center">
+                            <p class="text-4xs text-amber-300 font-bold">정답 격파 비율</p>
+                            <span id="statSuccessRatio" class="text-lg font-black text-amber-400">0%</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex gap-2 mt-4">
+                    <button onclick="saveSessionToCloud()"
+                        class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold py-3.5 rounded-xl transition flex items-center justify-center gap-1.5 shadow-md">
+                        <i data-lucide="cloud-lightning" class="w-4 h-4 text-amber-300"></i>
+                        <span>구글 스프레드시트에 영구 동기화</span>
+                    </button>
+                    <button onclick="resetFullSession()"
+                        class="bg-red-950 hover:bg-red-900 text-red-300 border border-red-900 text-2xs px-3.5 rounded-xl transition">
+                        영웅 은퇴 (초기화)
+                    </button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- MODAL 1: Character Creation & Class Number Setup -->
+    <div id="loginModal"
+        class="fixed inset-0 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4 z-50 transition-opacity duration-300">
+        <div
+            class="bg-slate-900 text-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-indigo-500/30 flex flex-col gap-4 transform transition-all duration-300 scale-100">
+            <div class="text-center">
+                <div
+                    class="w-14 h-14 bg-indigo-950 border border-indigo-500/50 text-indigo-400 rounded-2xl flex items-center justify-center mx-auto mb-2">
+                    <i data-lucide="sparkles" class="w-8 h-8 animate-spin"></i>
+                </div>
+                <h2 class="text-xl font-extrabold text-white fancy-title tracking-wider">영단어 원정대 용사단 가입</h2>
+                <p class="text-3xs text-slate-400 mt-1">학번과 용사의 형태를 결정하여 여정을 준비하세요.</p>
+            </div>
+
+            <!-- Profile Info Setup forms -->
+            <div class="space-y-3.5">
+                <!-- Class Selection -->
+                <div>
+                    <label class="block text-4xs font-extrabold text-indigo-400 uppercase tracking-widest mb-1">학년
+                        설정</label>
+                    <select id="inputGrade"
+                        class="w-full bg-slate-950 border border-slate-800 focus:border-indigo-500 p-2.5 rounded-xl font-bold text-white text-xs outline-none">
+                        <option value="3">초등학교 3학년</option>
+                        <option value="4" selected>초등학교 4학년</option>
+                        <option value="5">초등학교 5학년</option>
+                        <option value="6">초등학교 6학년</option>
+                    </select>
+                </div>
+
+                <!-- Room / Name / Number grid -->
+                <div class="grid grid-cols-3 gap-2">
+                    <div>
+                        <label class="block text-4xs font-extrabold text-indigo-400 uppercase tracking-widest mb-1">반
+                            입력</label>
+                        <input type="number" id="inputClass" placeholder="반"
+                            class="w-full bg-slate-950 border border-slate-800 p-2.5 rounded-xl font-bold text-center text-white text-xs outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-4xs font-extrabold text-indigo-400 uppercase tracking-widest mb-1">번호
+                            입력</label>
+                        <input type="number" id="inputNumber" placeholder="번호"
+                            class="w-full bg-slate-950 border border-slate-800 p-2.5 rounded-xl font-bold text-center text-white text-xs outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-4xs font-extrabold text-indigo-400 uppercase tracking-widest mb-1">이름
+                            입력</label>
+                        <input type="text" id="inputName" placeholder="성함"
+                            class="w-full bg-slate-950 border border-slate-800 p-2.5 rounded-xl font-bold text-center text-white text-xs outline-none">
+                    </div>
+                </div>
+
+                <!-- Choose Avatar Gender type -->
+                <div>
+                    <label class="block text-4xs font-extrabold text-indigo-400 uppercase tracking-widest mb-2">용사 아바타
+                        성별 결정</label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button onclick="selectStartingAvatar('male')" id="genderMaleBtn"
+                            class="py-3 bg-indigo-950 border-2 border-indigo-500 text-white font-extrabold rounded-xl text-xs flex flex-col items-center gap-1 hover:bg-indigo-900 transition">
+                            <span class="text-xl">⚔️</span>
+                            <span>남자 용사 (Boy Hero)</span>
+                        </button>
+                        <button onclick="selectStartingAvatar('female')" id="genderFemaleBtn"
+                            class="py-3 bg-slate-950 border border-slate-800 text-slate-400 font-extrabold rounded-xl text-xs flex flex-col items-center gap-1 hover:bg-indigo-950 transition">
+                            <span class="text-xl">🪄</span>
+                            <span>여자 용사 (Girl Hero)</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <button onclick="commitAvatarAndLaunch()"
+                class="w-full py-3.5 bg-gradient-to-r from-indigo-600 to-indigo-700 hover:from-indigo-700 hover:to-indigo-800 text-white font-black rounded-xl text-xs shadow-lg transition-all flex items-center justify-center gap-2 mt-2">
+                <i data-lucide="swords" class="w-4 h-4 text-amber-300"></i>
+                <span>전설의 원정 출격하기!</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- MODAL 2: Advanced Spreadsheet Setup Guide (With API input slot added) -->
+    <div id="teacherModal"
+        class="fixed inset-0 bg-slate-950/80 backdrop-blur-md hidden items-center justify-center p-4 z-50">
+        <div
+            class="bg-slate-900 rounded-3xl max-w-3xl w-full p-6 shadow-2xl border border-slate-800 flex flex-col gap-4 max-h-[85vh] overflow-hidden">
+            <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+                <div class="flex items-center gap-2 text-indigo-400">
+                    <i data-lucide="graduation-cap" class="w-6 h-6"></i>
+                    <h2 class="text-base font-bold">초등학교 교사용 설정 & 구글 백엔드 구축 가이드</h2>
+                </div>
+                <button onclick="closeModal('teacherModal')" class="text-slate-400 hover:text-slate-200">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="overflow-y-auto space-y-4 text-xs text-slate-300 pr-1 leading-relaxed">
+
+                <!-- NEW: Google Apps Script Web App URL input for Vercel/External deployment -->
+                <div class="bg-slate-950 p-4 rounded-2xl border-2 border-indigo-500/40">
+                    <h3 class="font-extrabold text-amber-400 text-xs mb-1.5 flex items-center gap-1">
+                        <i data-lucide="cloud-lightning" class="w-4 h-4 text-yellow-300 animate-pulse"></i>
+                        <span>[필수 설정] 외부 배포(Vercel 등) 통신용 API 주소 등록</span>
+                    </h3>
+                    <p class="text-4xs text-slate-400 mb-2">
+                        Vercel 등 외부에서 단독 배포할 시, 구글 앱스스크립트에서 배포한 <strong>웹 앱 URL(Web App URL)</strong>을 복사하여 아래에 등록해 주세요.
+                        <br>
+                        <span class="text-amber-300">※ Vercel 업로드 전에 HTML 파일 내부 코드의 <code
+                                class="bg-slate-900 px-1 py-0.5 rounded text-white text-3xs font-mono">GOOGLE_SCRIPT_URL</code>
+                            상수를 직접 채워 배포하면 이 창에서 입력할 필요가 없습니다!</span>
+                    </p>
+                    <div class="flex flex-col sm:flex-row gap-2">
+                        <input type="text" id="apiEndpointInput"
+                            placeholder="https://script.google.com/macros/s/배포키/exec"
+                            class="flex-1 bg-slate-900 border border-slate-700 p-2.5 rounded-xl text-3xs font-mono text-white outline-none focus:border-indigo-500">
+                        <button onclick="saveApiEndpoint()"
+                            class="bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold px-4 py-2.5 rounded-xl text-5xs transition flex-shrink-0">
+                            주소 저장하기
+                        </button>
+                    </div>
+                </div>
+
+                <div>
+                    <h3 class="font-bold text-amber-400 text-xs mb-1">📌 1단계: 스프레드시트 테이블 이름 및 열 매핑</h3>
+                    <p class="mb-1">새 구글 스프레드시트 문서를 열고 하단 시트 탭의 이름을 다음 두 개로 각각 변경해 주세요.</p>
+                    <ul
+                        class="list-disc pl-5 space-y-1 bg-indigo-950/30 p-3 rounded-xl border border-indigo-900/50 font-mono text-3xs">
+                        <li><strong>시트 1: <span class="text-amber-400 font-bold">Students</span></strong>
+                            <br>열(Column) 구성: A[Grade] | B[Class] | C[Number] | D[Name] | E[Gold] | F[AvatarType] |
+                            G[HelmetLvl] | H[ArmorLvl] | I[WeaponLvl] | J[ShieldLvl] | K[ShoesLvl] | L[PetType] |
+                            M[PetLvl] | N[Stage] | O[Progress] | P[LastSaved] | Q[SkillsInventory] | R[EquippedSkills]
+                        </li>
+                        <li><strong>시트 2: <span class="text-indigo-400 font-bold">Words</span></strong>
+                            <br>열(Column) 구성: A[Grade] | B[Word] | C[Meaning]
+                        </li>
+                    </ul>
+                </div>
+
+                <div>
+                    <h3 class="font-bold text-amber-400 text-xs mb-1">🔗 2단계: 앱스스크립트(Apps Script) 복사 및 붙여넣기 (Vercel 연동
+                        완벽 호환 버전)</h3>
+                    <p class="mb-2">스프레드시트 내의 <strong>[확장 프로그램] > [Apps Script]</strong>를 누른 후, 아래 코드를 복사하여 그대로 적용하세요.
+                    </p>
+
+                    <div class="relative">
+                        <textarea readonly id="appsScriptCode"
+                            class="w-full h-36 bg-slate-950 text-indigo-400 p-3 rounded-xl font-mono text-3xs border border-indigo-900/40 focus:outline-none"
+                            onclick="this.select()">/* Apps Script RPG Database Connector (CORS & Vercel API Support) */
+function doGet(e) {
+  return HtmlService.createHtmlOutputFromFile('index')
+    .setTitle('Voca Hero!')
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}
+
+// 외부 배포(Vercel) API 허용을 위한 포스트 리퀘스트 리시버
+function doPost(e) {
+  try {
+    var data = JSON.parse(e.postData.contents);
+    var action = data.action;
+    var args = data.args || [];
+    var result;
+    
+    if (action === "getWordsFromSheet") {
+      result = getWordsFromSheet(args[0]);
+    } else if (action === "loadOrCreateStudent") {
+      result = loadOrCreateStudent(args[0], args[1], args[2], args[3], args[4]);
+    } else if (action === "saveStudentProgress") {
+      result = saveStudentProgress(args[0], args[1], args[2], args[3], args[4], args[5], args[6], args[7], args[8], args[9], args[10], args[11], args[12], args[13], args[14], args[15], args[16]);
+    }
+    
+    return ContentService.createTextOutput(JSON.stringify(result))
+      .setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService.createTextOutput(JSON.stringify({ error: err.toString() }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}
+
+function getWordsFromSheet(grade) {
+  try {
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var sheet = ss.getSheetByName("Words");
+    if (!sheet) return getMockWordsFallback(grade);
+    
+    var data = sheet.getDataRange().getValues();
+    var words = [];
+    for (var i = 1; i < data.length; i++) {
+      var rowGrade = String(data[i][0]).replace(/[^0-9]/g, '');
+      if (rowGrade === String(grade)) {
+        words.push({
+          word: String(data[i][1]).trim(),
+          meaning: String(data[i][2]).trim()
+        });
+      }
+    }
+    return words.length > 0 ? words : getMockWordsFallback(grade);
+  } catch (err) {
+    return getMockWordsFallback(grade);
+  }
+}
+
+function loadOrCreateStudent(grade, classNum, studentNum, name, defaultAvatar) {
+  try {
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var sheet = ss.getSheetByName("Students");
+    if (!sheet) {
+      sheet = ss.insertSheet("Students");
+      sheet.appendRow(["Grade", "Class", "Number", "Name", "Gold", "AvatarType", "HelmetLvl", "ArmorLvl", "WeaponLvl", "ShieldLvl", "ShoesLvl", "PetType", "PetLvl", "Stage", "Progress", "LastSaved", "SkillsInventory", "EquippedSkills"]);
+    }
+    
+    var data = sheet.getDataRange().getValues();
+    for (var i = 1; i < data.length; i++) {
+      if (String(data[i][0]) === String(grade) && 
+          String(data[i][1]) === String(classNum) && 
+          String(data[i][2]) === String(studentNum) && 
+          String(data[i][3]) === String(name)) {
+        
+        var parsedInv = [];
+        var parsedEq = [];
+        try {
+          if (data[i][16]) parsedInv = JSON.parse(data[i][16]);
+          if (data[i][17]) parsedEq = JSON.parse(data[i][17]);
+        } catch(e) {
+          parsedInv = [];
+          parsedEq = [];
+        }
+
+        return {
+          grade: Number(data[i][0]),
+          classNum: Number(data[i][1]),
+          studentNum: Number(data[i][2]),
+          name: String(data[i][3]),
+          gold: Number(data[i][4]) || 0,
+          avatarType: String(data[i][5]) || "male",
+          helmetLvl: Number(data[i][6]) || 1,
+          armorLvl: Number(data[i][7]) || 1,
+          weaponLvl: Number(data[i][8]) || 1,
+          shieldLvl: Number(data[i][9]) || 1,
+          shoesLvl: Number(data[i][10]) || 1,
+          petType: String(data[i][11]) || "none",
+          petLvl: Number(data[i][12]) || 0,
+          stage: Number(data[i][13]) || 1,
+          progress: Number(data[i][14]) || 0,
+          lastSaved: Number(data[i][15]) || Date.now(),
+          skillsInventory: parsedInv,
+          equippedSkills: parsedEq
+        };
+      }
+    }
+    
+    var newRow = [
+      Number(grade), Number(classNum), Number(studentNum), String(name), 
+      0, String(defaultAvatar), 1, 1, 1, 1, 1, "none", 0, 1, 0, Date.now(),
+      "[]", "[]"
+    ];
+    sheet.appendRow(newRow);
+    return {
+      grade: newRow[0], classNum: newRow[1], studentNum: newRow[2], name: newRow[3],
+      gold: newRow[4], avatarType: newRow[5], helmetLvl: newRow[6], armorLvl: newRow[7],
+      weaponLvl: newRow[8], shieldLvl: newRow[9], shoesLvl: newRow[10],
+      petType: newRow[11], petLvl: newRow[12], stage: newRow[13], progress: newRow[14], 
+      lastSaved: newRow[15], skillsInventory: [], equippedSkills: []
+    };
+  } catch(e) {
+    return null;
+  }
+}
+
+function saveStudentProgress(grade, classNum, studentNum, name, gold, avatarType, helmetLvl, armorLvl, weaponLvl, shieldLvl, shoesLvl, petType, petLvl, stage, progress, skillsInventory, equippedSkills) {
+  try {
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var sheet = ss.getSheetByName("Students");
+    if (!sheet) return false;
+    
+    var data = sheet.getDataRange().getValues();
+    for (var i = 1; i < data.length; i++) {
+      if (String(data[i][0]) === String(grade) && 
+          String(data[i][1]) === String(classNum) && 
+          String(data[i][2]) === String(studentNum) && 
+          String(data[i][3]) === String(name)) {
+        var r = i + 1;
+        sheet.getRange(r, 5).setValue(gold);
+        sheet.getRange(r, 6).setValue(avatarType);
+        sheet.getRange(r, 7).setValue(helmetLvl);
+        sheet.getRange(r, 8).setValue(armorLvl);
+        sheet.getRange(r, 9).setValue(weaponLvl);
+        sheet.getRange(r, 10).setValue(shieldLvl);
+        sheet.getRange(r, 11).setValue(shoesLvl);
+        sheet.getRange(r, 12).setValue(petType);
+        sheet.getRange(r, 13).setValue(petLvl);
+        sheet.getRange(r, 14).setValue(stage);
+        sheet.getRange(r, 15).setValue(progress);
+        sheet.getRange(r, 16).setValue(Date.now());
+        sheet.getRange(r, 17).setValue(JSON.stringify(skillsInventory || []));
+        sheet.getRange(r, 18).setValue(JSON.stringify(equippedSkills || []));
+        return true;
+      }
+    }
+    return false;
+  } catch(e) {
+    return false;
+  }
+}
+
+function getMockWordsFallback(grade) {
+  var map = {
+    "3": [{word:"apple", meaning:"사과"}, {word:"banana", meaning:"바나나"}, {word:"pencil", meaning:"연필"}, {word:"cat", meaning:"고양이"}, {word:"school", meaning:"학교"}],
+    "4": [{word:"doctor", meaning:"의사"}, {word:"english", meaning:"영어"}, {word:"winter", meaning:"겨울"}, {word:"teacher", meaning:"선생님"}, {word:"yellow", meaning:"노란색"}],
+    "5": [{word:"beautiful", meaning:"아름다운"}, {word:"important", meaning:"중요한"}, {word:"weather", meaning:"날씨"}, {word:"country", meaning:"나라"}, {word:"picture", meaning:"사진"}],
+    "6": [{word:"experience", meaning:"경험"}, {word:"challenge", meaning:"도전"}, {word:"information", meaning:"정보"}, {word:"language", meaning:"언어"}, {word:"protect", meaning:"보호하다"}]
+  };
+  return map[String(grade)] || map["3"];
+}</textarea>
+                        <button onclick="copyAppsScriptCode()"
+                            class="absolute top-2 right-2 bg-indigo-600 text-white text-3xs font-bold px-2 py-1 rounded hover:bg-indigo-700 transition">
+                            복사하기
+                        </button>
+                    </div>
+                </div>
+
+                <div>
+                    <h3 class="font-bold text-amber-400 text-xs mb-1">🚀 3단계: 웹 앱 배포 완료하기</h3>
+                    <ul class="list-decimal pl-5 space-y-1">
+                        <li>앱스스크립트 우측 상단 <strong>[배포] > [새 배포]</strong> 클릭</li>
+                        <li><strong>기어 모양 아이콘</strong>에서 '웹 앱'을 선택한 후 실행 사용자를 <span
+                                class="font-bold text-amber-400">'나'</span>로 설정, 액세스 권한자를 <span
+                                class="font-bold text-amber-400">'모든 사람(Anyone)'</span>으로 설정해 완료합니다.</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="border-t border-slate-800 pt-3 flex justify-end">
+                <button onclick="closeModal('teacherModal')"
+                    class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-5 py-2 rounded-xl text-xs">
+                    확인완료
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Message Container -->
+    <div id="toastMessage"
+        class="fixed bottom-6 left-1/2 transform -translate-x-1/2 bg-slate-900/95 text-slate-100 px-5 py-3 rounded-2xl text-xs font-bold border border-slate-800 shadow-2xl flex items-center gap-2 transition-all duration-300 opacity-0 pointer-events-none z-50">
+        <i data-lucide="info" class="w-4 h-4 text-amber-400"></i>
+        <span id="toastText">안내 메시지</span>
+    </div>
+
+    <script>
+        // ==========================================
+        // 0. GOOGLE APPS SCRIPT WEB APP API ENDPOINT (HARDCODED CONFIG)
+        // ==========================================
+        // Vercel 등 외부 호스팅 서버에 독립 배포를 진행할 시, 
+        // 아래의 빈 따옴표("") 안에 본인의 구글 웹 앱 URL 주소를 그대로 넣고 저장하세요!
+        // 예: const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycb.../exec";
+        const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxDpDvYTDbRpLyl61vWnsgGMeaUIoWHCwhXuulgkJzD2c4TJRu3dvapfw9WH8UXqXr-5w/exec";
+
+        // ==========================================
+        // 1. ADVANCED GAME STATE DECLARATION
+        // ==========================================
+        let gameState = {
+            grade: 4,
+            classNum: 1,
+            studentNum: 1,
+            name: "방문자",
+            avatarType: "male",
+            gold: 0,
+
+            // Equipment Levels
+            helmetLvl: 1,
+            armorLvl: 1,
+            weaponLvl: 1,
+            shieldLvl: 1,
+            shoesLvl: 1,
+
+            // Pet System
+            petType: "none",
+            petLvl: 0,
+
+            stage: 1,
+            progress: 0, // Word clear points (maxes out at 10 for stage BOSS trigger)
+            lastSaved: Date.now(),
+
+            // Internal Combat stats
+            totalQuizTries: 0,
+            totalQuizCorrect: 0,
+            wordsPool: [],
+            currentQuizIndex: 0,
+            currentQuizCorrectAnswer: 0,
+
+            // Upgraded Advanced Skill Customization System
+            skillsInventory: [], // Unlocked skills: { id, word, meaning, grade, cooldownRemaining, maxCooldown }
+            equippedSkills: [] // Array storing up to 4 skill ids currently placed in combat slots
+        };
+
+        const BOSS_UNLOCK_LIMIT = 10; // Capped at 10 monster defeats as requested
+
+        // Upgrade parameters mapping for Shop
+        const GEAR_PARAMS = {
+            helmet: { name: "전사의 투구", base: 15, key: "helmetLvl" },
+            armor: { name: "강철의 갑옷", base: 25, key: "armorLvl" },
+            weapon: { name: "수호자의 검", base: 35, key: "weaponLvl" },
+            shield: { name: "기사의 방패", base: 30, key: "shieldLvl" },
+            shoes: { name: "신속의 장화", base: 20, key: "shoesLvl" }
+        };
+
+        const GROWTH_RATE = 1.15;
+
+        // Skill Grade Configs (색상 코드 및 배율 계수)
+        const SKILL_GRADES = {
+            normal: { name: "일반", multiplier: 15, prob: 0.60, colorClass: "border-slate-600 bg-slate-950/60 text-slate-300" },
+            rare: { name: "희귀", multiplier: 25, prob: 0.25, colorClass: "border-blue-500 bg-blue-950/60 text-blue-200" },
+            hero: { name: "영웅", multiplier: 40, prob: 0.12, colorClass: "border-purple-500 bg-purple-950/60 text-purple-200" },
+            legendary: { name: "전설", multiplier: 70, prob: 0.03, colorClass: "border-amber-400 bg-amber-950/60 text-amber-200 shadow-lg shadow-amber-500/20 animate-pulse" }
+        };
+
+        // Companion pet details
+        const PET_PARAMS = {
+            slime: { name: "아기 젤리 슬라임", cost: 100, dps: 3, bonus: 0.1, desc: "초당 추가 타격을 돕는 귀여운 물방울" },
+            dragon: { name: "화염의 드래곤베이비", cost: 350, dps: 12, bonus: 0.3, desc: "브레스를 내뿜어 높은 DPS 누적 지원" },
+            fairy: { name: "황금 축복 마법요정", cost: 800, dps: 30, bonus: 0.6, desc: "마법 버프로 퀴즈 수당 곱배율을 제공" }
+        };
+
+        // Simulated Stage Monsters list (cycled by stage ID)
+        const MONSTER_PROFILES = [
+            { name: "진흙 구덩이 슬라임", color: "#10b981", hp: 15, isBoss: false },
+            { name: "길 잃은 아기 고블린", color: "#a855f7", hp: 35, isBoss: false },
+            { name: "심술궂은 협곡 트롤", color: "#b45309", hp: 60, isBoss: false },
+            { name: "강철 껍질 스톤골렘", color: "#64748b", hp: 100, isBoss: false }
+        ];
+
+        const BOSS_PROFILES = [
+            { name: "지하 영지의 가르고일 로드", color: "#475569", hp: 300 },
+            { name: "분노한 용암 벌레", color: "#ef4444", hp: 700 },
+            { name: "차원의 종말 고대 드래곤", color: "#fbbf24", hp: 1500 }
+        ];
+
+        let isGoogleScriptActive = false;
+        let isBossBattleActive = false;
+        let bossTimeRemaining = 30.0;
+        let bossTimerInterval = null;
+        let gameLoopInterval = null;
+        let monsterCurrentHp = 10;
+        let monsterMaxHp = 10;
+
+        // Custom Synthesizer using Web Audio API
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+        function playSoundEffect(type) {
+            try {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                const now = audioCtx.currentTime;
+
+                if (type === 'click') {
+                    osc.frequency.setValueAtTime(320, now);
+                    osc.frequency.exponentialRampToValueAtTime(80, now + 0.12);
+                    gain.gain.setValueAtTime(0.2, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.12);
+                    osc.start(now);
+                    osc.stop(now + 0.12);
+                } else if (type === 'hit') {
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(150, now);
+                    osc.frequency.setValueAtTime(50, now + 0.15);
+                    gain.gain.setValueAtTime(0.25, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+                    osc.start(now);
+                    osc.stop(now + 0.15);
+                } else if (type === 'correct') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(440, now);
+                    osc.frequency.setValueAtTime(554.37, now + 0.08);
+                    osc.frequency.setValueAtTime(659.25, now + 0.16);
+                    osc.frequency.setValueAtTime(880, now + 0.24);
+                    gain.gain.setValueAtTime(0.18, now);
+                    gain.gain.exponentialRampToValueAtTime(0.02, now + 0.4);
+                    osc.start(now);
+                    osc.stop(now + 0.4);
+                } else if (type === 'incorrect') {
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(180, now);
+                    osc.frequency.setValueAtTime(120, now + 0.25);
+                    gain.gain.setValueAtTime(0.3, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+                    osc.start(now);
+                    osc.stop(now + 0.3);
+                } else if (type === 'levelup') {
+                    osc.frequency.setValueAtTime(261.63, now);
+                    osc.frequency.setValueAtTime(392, now + 0.06);
+                    osc.frequency.setValueAtTime(523.25, now + 0.12);
+                    osc.frequency.setValueAtTime(783.99, now + 0.18);
+                    osc.frequency.setValueAtTime(1046.50, now + 0.24);
+                    gain.gain.setValueAtTime(0.2, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.5);
+                    osc.start(now);
+                    osc.stop(now + 0.5);
+                }
+            } catch (err) { }
+        }
+
+        // ==========================================
+        // HYBRID API CONNECTION DETERMINATOR
+        // ==========================================
+        function getGasUrl() {
+            // 하드코딩된 변수(GOOGLE_SCRIPT_URL)가 채워져 있으면 그것을 최우선으로 사용하고, 
+            // 그렇지 않은 경우 기존 로컬 스토리지에 저장된 주소를 예비 수단으로 사용합니다.
+            if (GOOGLE_SCRIPT_URL && GOOGLE_SCRIPT_URL.trim() !== "") {
+                return GOOGLE_SCRIPT_URL.trim();
+            }
+            return localStorage.getItem("vocahero_gas_url") || "";
+        }
+
+        function checkConnectionState() {
+            const savedUrl = getGasUrl();
+            const statusDot = document.getElementById("statusDot");
+            const statusText = document.getElementById("statusText");
+
+            if (typeof google !== 'undefined' && google.script && google.script.run) {
+                isGoogleScriptActive = true;
+                statusDot.className = "w-2 h-2 rounded-full bg-green-400 inline-block animate-pulse";
+                statusText.innerText = "구글 시트 다이렉트 모드";
+            } else if (savedUrl && savedUrl.trim() !== "") {
+                isGoogleScriptActive = false;
+                statusDot.className = "w-2 h-2 rounded-full bg-sky-400 inline-block animate-pulse";
+                statusText.innerText = "Vercel 연동 모드";
+            } else {
+                isGoogleScriptActive = false;
+                statusDot.className = "w-2 h-2 rounded-full bg-yellow-500 inline-block animate-bounce";
+                statusText.innerText = "로컬 저장소 모드";
+            }
+        }
+
+        // Vercel 브릿지를 지원하는 하이브리드 비동기 API 핸들러
+        async function runGas(action, args, successHandler, errorHandler) {
+            if (isGoogleScriptActive) {
+                // 구글 시트 내부 실행 상태
+                google.script.run
+                    .withSuccessHandler(successHandler)
+                    .withFailureHandler(errorHandler)[action](...args);
+            } else {
+                // Vercel 등 외부 배포처 실행 상태
+                const savedUrl = getGasUrl();
+                if (!savedUrl || savedUrl.trim() === "") {
+                    if (errorHandler) errorHandler("API URL 미등록");
+                    return;
+                }
+
+                try {
+                    const response = await fetch(savedUrl, {
+                        method: "POST",
+                        mode: "cors",
+                        headers: {
+                            "Content-Type": "text/plain" // Redirect 이슈 방지용 plain
+                        },
+                        body: JSON.stringify({ action: action, args: args })
+                    });
+                    const data = await response.json();
+                    if (successHandler) successHandler(data);
+                } catch (err) {
+                    console.error("Vercel REST API Bridge Error:", err);
+                    if (errorHandler) errorHandler(err);
+                }
+            }
+        }
+
+        function saveApiEndpoint() {
+            const endpoint = document.getElementById("apiEndpointInput").value.trim();
+            if (endpoint === "") {
+                localStorage.removeItem("vocahero_gas_url");
+                showToast("🗑️ 연동 주소가 초기화되었습니다. 로컬 모드로 동작합니다.");
+            } else {
+                if (!endpoint.startsWith("https://script.google.com/")) {
+                    showToast("⚠️ 올바른 구글 앱스스크립트 주소 형식이 아닙니다.");
+                    return;
+                }
+                localStorage.setItem("vocahero_gas_url", endpoint);
+                showToast("💾 API 연동 주소가 성공적으로 보존되었습니다!");
+            }
+            checkConnectionState();
+        }
+
+        const MOCK_WORDS = {
+            "3": [
+                { word: "apple", meaning: "사과" }, { word: "banana", meaning: "바나나" }, { word: "pencil", meaning: "연필" },
+                { word: "desk", meaning: "책상" }, { word: "cat", meaning: "고양이" }, { word: "dog", meaning: "개" },
+                { word: "school", meaning: "학교" }, { word: "friend", meaning: "친구" }, { word: "mother", meaning: "어머니" },
+                { word: "happy", meaning: "행복한" }
+            ],
+            "4": [
+                { word: "doctor", meaning: "의사" }, { word: "english", meaning: "영어" }, { word: "orange", meaning: "오렌지" },
+                { word: "window", meaning: "창문" }, { word: "family", meaning: "가족" }, { word: "summer", meaning: "여름" },
+                { word: "winter", meaning: "겨울" }, { word: "teacher", meaning: "선생님" }, { word: "morning", meaning: "아침" },
+                { word: "yellow", meaning: "노란색" }
+            ],
+            "5": [
+                { word: "beautiful", meaning: "아름다운" }, { word: "different", meaning: "다른" }, { word: "important", meaning: "중요한" },
+                { word: "remember", meaning: "기억하다" }, { word: "tomorrow", meaning: "내일" }, { word: "station", meaning: "역" },
+                { word: "weather", meaning: "날씨" }, { word: "subject", meaning: "과목" }, { word: "country", meaning: "나라" },
+                { word: "picture", meaning: "사진" }
+            ],
+            "6": [
+                { word: "experience", meaning: "경험" }, { word: "challenge", meaning: "도전" }, { word: "environment", meaning: "환경" },
+                { word: "volunteer", meaning: "자원봉사자" }, { word: "information", meaning: "정보" }, { word: "traditional", meaning: "전통적인" },
+                { word: "international", meaning: "국제의" }, { word: "language", meaning: "언어" }, { word: "understand", meaning: "이해하다" },
+                { word: "protect", meaning: "보호하다" }
+            ]
+        };
+
+        function selectStartingAvatar(gender) {
+            gameState.avatarType = gender;
+            const maleBtn = document.getElementById("genderMaleBtn");
+            const femaleBtn = document.getElementById("genderFemaleBtn");
+
+            if (gender === 'male') {
+                maleBtn.className = "py-3 bg-indigo-950 border-2 border-indigo-500 text-white font-extrabold rounded-xl text-xs flex flex-col items-center gap-1 transition shadow-lg shadow-indigo-950";
+                femaleBtn.className = "py-3 bg-slate-950 border border-slate-800 text-slate-400 font-extrabold rounded-xl text-xs flex flex-col items-center gap-1 hover:bg-indigo-950 transition";
+            } else {
+                femaleBtn.className = "py-3 bg-indigo-950 border-2 border-indigo-500 text-white font-extrabold rounded-xl text-xs flex flex-col items-center gap-1 transition shadow-lg shadow-indigo-950";
+                maleBtn.className = "py-3 bg-slate-950 border border-slate-800 text-slate-400 font-extrabold rounded-xl text-xs flex flex-col items-center gap-1 hover:bg-indigo-950 transition";
+            }
+        }
+
+        function commitAvatarAndLaunch() {
+            const grade = parseInt(document.getElementById("inputGrade").value);
+            const classNum = parseInt(document.getElementById("inputClass").value);
+            const studentNum = parseInt(document.getElementById("inputNumber").value);
+            const name = document.getElementById("inputName").value.trim();
+
+            if (!classNum || !studentNum || !name) {
+                showToast("⚠️ 학급 번호와 영웅 명칭을 올바르게 기입하세요!");
+                return;
+            }
+
+            showToast("⏳ 원정 정보 동기화 중...");
+
+            const savedUrl = getGasUrl();
+
+            if (isGoogleScriptActive || (savedUrl && savedUrl.trim() !== "")) {
+                runGas(
+                    "loadOrCreateStudent",
+                    [grade, classNum, studentNum, name, gameState.avatarType],
+                    function (response) {
+                        if (response) {
+                            syncStateFromServer(response);
+                            closeModal("loginModal");
+                            showToast("🏰 원정대 클라우드 계정 로드 성공!");
+                        } else {
+                            loadLocalSimulation(grade, classNum, studentNum, name);
+                            closeModal("loginModal");
+                        }
+                    },
+                    function () {
+                        loadLocalSimulation(grade, classNum, studentNum, name);
+                        closeModal("loginModal");
+                    }
+                );
+            } else {
+                loadLocalSimulation(grade, classNum, studentNum, name);
+                closeModal("loginModal");
+            }
+        }
+
+        function loadLocalSimulation(grade, classNum, studentNum, name) {
+            const cacheKey = `vocahero_${grade}_${classNum}_${studentNum}_${name}`;
+            const cached = localStorage.getItem(cacheKey);
+
+            if (cached) {
+                gameState = JSON.parse(cached);
+                if (!gameState.skillsInventory) gameState.skillsInventory = [];
+                if (!gameState.equippedSkills) gameState.equippedSkills = [];
+            } else {
+                gameState.grade = grade;
+                gameState.classNum = classNum;
+                gameState.studentNum = studentNum;
+                gameState.name = name;
+                gameState.gold = 0;
+                gameState.helmetLvl = 1;
+                gameState.armorLvl = 1;
+                gameState.weaponLvl = 1;
+                gameState.shieldLvl = 1;
+                gameState.shoesLvl = 1;
+                gameState.petType = "none";
+                gameState.petLvl = 0;
+                gameState.stage = 1;
+                gameState.progress = 0;
+                gameState.totalQuizTries = 0;
+                gameState.totalQuizCorrect = 0;
+                gameState.currentQuizIndex = 0;
+                gameState.skillsInventory = [];
+                gameState.equippedSkills = [];
+            }
+
+            gameState.wordsPool = MOCK_WORDS[String(gameState.grade)] || MOCK_WORDS["3"];
+            initGameEngine();
+        }
+
+        function syncStateFromServer(data) {
+            gameState.grade = data.grade;
+            gameState.classNum = data.classNum;
+            gameState.studentNum = data.studentNum;
+            gameState.name = data.name;
+            gameState.gold = data.gold;
+            gameState.avatarType = data.avatarType || "male";
+            gameState.helmetLvl = data.helmetLvl || 1;
+            gameState.armorLvl = data.armorLvl || 1;
+            gameState.weaponLvl = data.weaponLvl || 1;
+            gameState.shieldLvl = data.shieldLvl || 1;
+            gameState.shoesLvl = data.shoesLvl || 1;
+            gameState.petType = data.petType || "none";
+            gameState.petLvl = data.petLvl || 0;
+            gameState.stage = data.stage || 1;
+            gameState.progress = data.progress || 0;
+            gameState.lastSaved = data.lastSaved;
+
+            gameState.skillsInventory = data.skillsInventory || [];
+            gameState.equippedSkills = data.equippedSkills || [];
+
+            fetchWordsFromSpreadsheet();
+        }
+
+        function fetchWordsFromSpreadsheet() {
+            const savedUrl = getGasUrl();
+            if (!isGoogleScriptActive && (!savedUrl || savedUrl.trim() === "")) return;
+
+            runGas(
+                "getWordsFromSheet",
+                [gameState.grade],
+                function (words) {
+                    gameState.wordsPool = words;
+                    gameState.currentQuizIndex = gameState.progress % (words.length || 1);
+                    initGameEngine();
+                },
+                function () {
+                    gameState.wordsPool = MOCK_WORDS[String(gameState.grade)] || MOCK_WORDS["4"];
+                    initGameEngine();
+                }
+            );
+        }
+
+        function drawHeroAvatar() {
+            const h = gameState;
+            const isMale = h.avatarType === "male";
+            const svg = document.getElementById("heroSvg");
+
+            const imgSrc = isMale ? "male_warrior.png" : "female_warrior.png";
+            
+            svg.innerHTML = `<image href="${imgSrc}" x="0" y="0" width="100" height="120" preserveAspectRatio="xMidYMid meet"/>`;
+        }
+
+        function drawPetCompanion() {
+            const svg = document.getElementById("petSvg");
+            const type = gameState.petType;
+            let inner = "";
+
+            if (type === 'slime') {
+                inner = `
+                    <ellipse cx="50" cy="60" rx="30" ry="24" fill="#a855f7" opacity="0.8"/>
+                    <circle cx="42" cy="55" r="3" fill="#ffffff"/>
+                    <circle cx="58" cy="55" r="3" fill="#ffffff"/>
+                    <circle cx="43" cy="56" r="1.5" fill="#000000"/>
+                    <circle cx="57" cy="56" r="1.5" fill="#000000"/>
+                    <path d="M46 68 Q50 71 54 68" stroke="#ffffff" stroke-width="2" fill="none" stroke-linecap="round"/>
+                `;
+            } else if (type === 'dragon') {
+                inner = `
+                    <ellipse cx="50" cy="55" rx="28" ry="24" fill="#ef4444"/>
+                    <polygon points="30,40 20,25 35,32" fill="#b91c1c"/>
+                    <polygon points="70,40 80,25 65,32" fill="#b91c1c"/>
+                    <polygon points="44,35 48,15 40,25" fill="#fbbf24"/>
+                    <polygon points="56,35 52,15 60,25" fill="#fbbf24"/>
+                    <circle cx="40" cy="50" r="4.5" fill="#ffffff"/>
+                    <circle cx="60" cy="50" r="4.5" fill="#ffffff"/>
+                    <circle cx="40" cy="50" r="2" fill="#000000"/>
+                    <circle cx="60" cy="50" r="2" fill="#000000"/>
+                    <path d="M45 62 Q50 66 55 62" stroke="#000" stroke-width="2.5" fill="none"/>
+                `;
+            } else if (type === 'fairy') {
+                inner = `
+                    <ellipse cx="30" cy="50" rx="16" ry="32" fill="#38bdf8" opacity="0.6"/>
+                    <ellipse cx="70" cy="50" rx="16" ry="32" fill="#38bdf8" opacity="0.6"/>
+                    <circle cx="50" cy="50" r="18" fill="#fbbf24"/>
+                    <circle cx="45" cy="46" r="2.5" fill="#1e293b"/>
+                    <circle cx="55" cy="46" r="2.5" fill="#1e293b"/>
+                    <path d="M48 54 Q50 56 52 54" stroke="#1e293b" stroke-width="1.5" fill="none"/>
+                    <polygon points="50,22 53,30 60,32 53,34 50,42 47,34 40,32 47,30" fill="#ffffff"/>
+                `;
+            }
+            svg.innerHTML = inner;
+        }
+
+        function drawTargetMonster() {
+            const svg = document.getElementById("monsterSvg");
+            const index = (gameState.stage - 1) % MONSTER_PROFILES.length;
+            const baseMonster = isBossBattleActive
+                ? BOSS_PROFILES[(gameState.stage - 1) % BOSS_PROFILES.length]
+                : MONSTER_PROFILES[index];
+
+            const color = baseMonster.color || "#10b981";
+            let inner = "";
+
+            if (isBossBattleActive) {
+                inner = `
+                    <ellipse cx="50" cy="70" rx="42" ry="32" fill="${color}" stroke="#000000" stroke-width="2"/>
+                    <polygon points="20,40 2,10 25,25" fill="#1e293b"/>
+                    <polygon points="80,40 98,10 75,25" fill="#1e293b"/>
+                    <polygon points="35,45 42,42 45,52" fill="#ef4444"/>
+                    <polygon points="65,45 58,42 55,52" fill="#ef4444"/>
+                    <line x1="32" y1="40" x2="45" y2="46" stroke="#000000" stroke-width="4"/>
+                    <line x1="68" y1="40" x2="55" y2="46" stroke="#000000" stroke-width="4"/>
+                    <polygon points="40,65 44,78 48,65" fill="#ffffff"/>
+                    <polygon points="52,65 56,78 60,65" fill="#ffffff"/>
+                    <circle cx="50" cy="85" r="12" fill="#f97316" opacity="0.6" class="animate-pulse"/>
+                `;
+            } else {
+                if (index === 0) {
+                    inner = `
+                        <ellipse cx="50" cy="80" rx="32" ry="24" fill="${color}"/>
+                        <circle cx="42" cy="76" r="3.5" fill="#1e293b"/>
+                        <circle cx="58" cy="76" r="3.5" fill="#1e293b"/>
+                        <path d="M46 84 Q50 88 54 84" stroke="#1e293b" stroke-width="2" fill="none"/>
+                    `;
+                } else if (index === 1) {
+                    inner = `
+                        <polygon points="50,95 25,65 75,65" fill="${color}"/>
+                        <circle cx="50" cy="55" r="20" fill="${color}"/>
+                        <polygon points="32,50 10,35 28,60" fill="${color}"/>
+                        <polygon points="68,50 90,35 72,60" fill="${color}"/>
+                        <circle cx="42" cy="53" r="4.5" fill="#eab308"/>
+                        <circle cx="58" cy="53" r="4.5" fill="#eab308"/>
+                        <path d="M44 65 L56 65" stroke="#1e293b" stroke-width="3"/>
+                    `;
+                } else {
+                    inner = `
+                        <rect x="25" y="45" width="50" height="50" rx="8" fill="${color}"/>
+                        <rect x="15" y="55" width="10" height="30" rx="3" fill="#475569"/>
+                        <rect x="75" y="55" width="10" height="30" rx="3" fill="#475569"/>
+                        <rect x="35" y="55" width="30" height="6" fill="#ef4444"/>
+                        <circle cx="50" cy="58" r="3" fill="#ffffff" class="animate-ping"/>
+                    `;
+                }
+            }
+
+            svg.innerHTML = inner;
+            document.getElementById("monsterNameTag").innerText = isBossBattleActive
+                ? `⚠️ [STAGE BOSS] ${baseMonster.name}`
+                : baseMonster.name;
+        }
+
+        function initGameEngine() {
+            document.getElementById("userInfoDisplay").classList.remove("hidden");
+            document.getElementById("displayStudentName").innerText = `${gameState.grade}학년 ${gameState.classNum}반 ${gameState.studentNum}번 - [${gameState.name}]`;
+            document.getElementById("gradeLevelBadge").innerText = `교과 영단어 ${gameState.grade}학년`;
+
+            if (!gameState.skillsInventory) gameState.skillsInventory = [];
+            if (!gameState.equippedSkills) gameState.equippedSkills = [];
+
+            drawHeroAvatar();
+            drawPetCompanion();
+            respawnActiveMonster();
+
+            calculateOfflineGains();
+
+            // Core tick loop 100ms
+            if (gameLoopInterval) clearInterval(gameLoopInterval);
+            let lastTick = Date.now();
+            gameLoopInterval = setInterval(() => {
+                const now = Date.now();
+                const delta = (now - lastTick) / 1000;
+                lastTick = now;
+
+                const dps = calculateDPSPower();
+                if (dps > 0) {
+                    processCombatDamage(dps * delta);
+                }
+
+                // 스킬의 재사용 대기시간(쿨타임) 감소
+                let skillsChanged = false;
+                if (gameState.skillsInventory) {
+                    gameState.skillsInventory.forEach(skill => {
+                        if (skill.cooldownRemaining > 0) {
+                            skill.cooldownRemaining = Math.max(0, skill.cooldownRemaining - delta);
+                            skillsChanged = true;
+                        }
+                    });
+                }
+                if (skillsChanged) {
+                    renderSkillsUI();
+                    if (!document.getElementById("skillTab").classList.contains("hidden")) {
+                        buildSkillTabUI();
+                    }
+                }
+            }, 100);
+
+            buildUpgradeblacksmith();
+            buildCompanionPetLab();
+            buildSkillTabUI();
+            generateQuizCard();
+            renderSkillsUI();
+            populateMasteredVocabulary();
+            refreshStateVisuals();
+        }
+
+        function calculateDPSPower() {
+            let baseDps = 0;
+            if (gameState.petType !== "none" && gameState.petLvl > 0) {
+                const pInfo = PET_PARAMS[gameState.petType];
+                if (pInfo) {
+                    baseDps = pInfo.dps * gameState.petLvl;
+                }
+            }
+            return baseDps;
+        }
+
+        function calculateClickAttackPower() {
+            return gameState.weaponLvl * 2 + gameState.shoesLvl;
+        }
+
+        function calculateOfflineGains() {
+            const now = Date.now();
+            const deltaSeconds = Math.floor((now - gameState.lastSaved) / 1000);
+            const dps = calculateDPSPower();
+
+            if (deltaSeconds > 15 && dps > 0) {
+                const maxSeconds = 3600 * 8;
+                const eligible = Math.min(deltaSeconds, maxSeconds);
+                const goldGained = Math.floor(dps * eligible * 0.5);
+
+                if (goldGained > 0) {
+                    gameState.gold += goldGained;
+                    const badge = document.getElementById("offlineEarningsBadge");
+                    badge.classList.remove("hidden");
+                    badge.innerText = `💤 오프라인 자동 사냥 수당 +${goldGained}G 획득!`;
+                    showToast(`💤 수면 자동 훈련기 작동 완료! 용사단이 부재중에 ${goldGained}G를 축적했습니다.`);
+
+                    setTimeout(() => { badge.classList.add("hidden"); }, 8000);
+                }
+            }
+            saveLocalCache();
+        }
+
+        function processCombatDamage(dmg) {
+            monsterCurrentHp -= dmg;
+            if (monsterCurrentHp <= 0) {
+                defeatActiveMonster();
+            } else {
+                updateArenaHpBars();
+            }
+        }
+
+        function updateArenaHpBars() {
+            const pct = Math.max(0, (monsterCurrentHp / monsterMaxHp) * 100);
+            document.getElementById("monsterHpBar").style.width = `${pct}%`;
+        }
+
+        function defeatActiveMonster() {
+            let reward = 0;
+            if (isBossBattleActive) {
+                reward = gameState.stage * 150;
+                gameState.gold += reward;
+                playSoundEffect('levelup');
+                concludeBossSuccess();
+            } else {
+                reward = gameState.stage * 8 + Math.floor(Math.random() * 5);
+                gameState.gold += reward;
+                playSoundEffect('hit');
+
+                // 보스 해금 처치 진도를 10단계로 증가
+                if (gameState.progress < BOSS_UNLOCK_LIMIT) {
+                    gameState.progress++;
+                    showToast(`⚔️ 몬스터 처치 성공! 보스 해제도 진입 중 (${gameState.progress}/${BOSS_UNLOCK_LIMIT})`);
+                } else {
+                    showToast(`⚔️ 몬스터 처치! 보스전 도전 버튼이 활성화되어 있습니다.`);
+                }
+
+                respawnActiveMonster();
+            }
+
+            refreshStateVisuals();
+            saveLocalCache();
+        }
+
+        function respawnActiveMonster() {
+            const index = (gameState.stage - 1) % MONSTER_PROFILES.length;
+            const profile = isBossBattleActive
+                ? BOSS_PROFILES[(gameState.stage - 1) % BOSS_PROFILES.length]
+                : MONSTER_PROFILES[index];
+
+            const scaleFactor = 1.35;
+            monsterMaxHp = isBossBattleActive
+                ? profile.hp
+                : Math.floor(profile.hp * Math.pow(scaleFactor, gameState.stage - 1));
+
+            monsterCurrentHp = monsterMaxHp;
+
+            drawTargetMonster();
+            updateArenaHpBars();
+        }
+
+        function handleArenaClick(event) {
+            const hAvatar = document.getElementById("heroCharacter");
+            hAvatar.classList.add("animate-slash");
+            setTimeout(() => { hAvatar.classList.remove("animate-slash"); }, 200);
+
+            const mContainer = document.getElementById("monsterContainer");
+            mContainer.classList.add("animate-shake");
+            setTimeout(() => { mContainer.classList.remove("animate-shake"); }, 150);
+
+            const clickDmg = calculateClickAttackPower();
+            processCombatDamage(clickDmg);
+            playSoundEffect('click');
+
+            const rect = event.currentTarget.getBoundingClientRect();
+            const x = event.clientX - rect.left;
+            const y = event.clientY - rect.top;
+            spawnDamageFloatingText(x, y, `-${clickDmg} HP`);
+        }
+
+        function spawnDamageFloatingText(x, y, text) {
+            const arena = document.getElementById("battleArena");
+            const particle = document.createElement("span");
+            particle.className = "damage-particle text-red-500 font-extrabold text-sm fancy-title select-none z-30";
+            particle.style.left = `${x}px`;
+            particle.style.top = `${y}px`;
+            particle.innerText = text;
+            arena.appendChild(particle);
+            setTimeout(() => { particle.remove(); }, 700);
+        }
+
+        // ==========================================
+        // SHOP & ACQUISITIONS
+        // ==========================================
+        function buildUpgradeblacksmith() {
+            const container = document.getElementById("gearShopContainer");
+            let html = "";
+
+            for (let gearKey in GEAR_PARAMS) {
+                const info = GEAR_PARAMS[gearKey];
+                const currentLvl = gameState[info.key];
+                const cost = Math.floor(info.base * Math.pow(GROWTH_RATE, currentLvl));
+
+                html += `
+                    <div class="flex items-center justify-between p-3.5 bg-slate-950 border border-slate-800 rounded-2xl">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 bg-indigo-950 border border-indigo-900 rounded-xl flex items-center justify-center text-indigo-400">
+                                <i data-lucide="${getGearIcon(gearKey)}" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <h4 class="font-extrabold text-white text-xs">${info.name}</h4>
+                                <p class="text-4xs text-slate-400 mt-0.5">현재 강화 등급: <span class="text-amber-400 font-bold">Lv.${currentLvl}</span></p>
+                            </div>
+                        </div>
+                        <button onclick="upgradeGearItem('${gearKey}')" class="bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold px-3 py-2 rounded-xl text-xs transition flex flex-col items-center gap-0.5 min-w-[72px]">
+                            <span class="text-yellow-400 text-4xs">🪙 ${cost}G</span>
+                            <span class="text-5xs text-indigo-200">강화하기</span>
+                        </button>
+                    </div>
+                `;
+            }
+            container.innerHTML = html;
+            lucide.createIcons();
+        }
+
+        function getGearIcon(key) {
+            if (key === 'helmet') return 'shield-alert';
+            if (key === 'armor') return 'shirt';
+            if (key === 'weapon') return 'sword';
+            if (key === 'shield') return 'shield';
+            return 'footprints';
+        }
+
+        function upgradeGearItem(gearKey) {
+            const info = GEAR_PARAMS[gearKey];
+            const currentLvl = gameState[info.key];
+            const cost = Math.floor(info.base * Math.pow(GROWTH_RATE, currentLvl));
+
+            if (gameState.gold >= cost) {
+                gameState.gold -= cost;
+                gameState[info.key]++;
+                playSoundEffect('levelup');
+                showToast(`🛠️ [대장간] ${info.name}이 성공적으로 훈련 연마되었습니다!`);
+
+                drawHeroAvatar();
+                buildUpgradeblacksmith();
+                refreshStateVisuals();
+                saveLocalCache();
+            } else {
+                showToast("🪙 금화가 부족합니다. 영단어 약점 타격으로 자금을 입수하세요!");
+            }
+        }
+
+        function buildCompanionPetLab() {
+            const container = document.getElementById("petListContainer");
+            let html = "";
+
+            for (let petKey in PET_PARAMS) {
+                const info = PET_PARAMS[petKey];
+                const isActive = gameState.petType === petKey;
+                const petLevel = isActive ? gameState.petLvl : 0;
+                const cost = Math.floor(info.cost * Math.pow(1.5, petLevel));
+
+                html += `
+                    <div class="bg-slate-950 border ${isActive ? 'border-indigo-500' : 'border-slate-800'} p-4 rounded-2xl flex flex-col justify-between items-stretch">
+                        <div class="text-center">
+                            <span class="text-3xl block mb-2">${getPetEmoji(petKey)}</span>
+                            <h4 class="font-extrabold text-white text-xs">${info.name}</h4>
+                            <p class="text-5xs text-slate-400 my-1 min-h-[28px]">${info.desc}</p>
+                            <p class="text-4xs text-indigo-300 font-bold bg-indigo-950/60 py-1 rounded-lg border border-indigo-900/40">
+                                친밀 등급: Lv.${petLevel}
+                            </p>
+                        </div>
+                        
+                        <div class="mt-4 flex flex-col gap-1">
+                            <div class="flex justify-between text-5xs text-slate-400">
+                                <span>자동 피해: +${info.dps * Math.max(1, petLevel)}/초</span>
+                                <span>퀴즈 수당: +${Math.round(info.bonus * Math.max(1, petLevel) * 100)}%</span>
+                            </div>
+                            <button onclick="interactUpgradePet('${petKey}')" class="w-full mt-2 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold rounded-xl text-5xs transition flex flex-col items-center justify-center">
+                                <span class="text-yellow-400">🪙 ${cost}G</span>
+                                <span>연구 & 동반입양</span>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }
+            container.innerHTML = html;
+        }
+
+        function getPetEmoji(key) {
+            if (key === 'slime') return "👾";
+            if (key === 'dragon') return "🐲";
+            return "🧚";
+        }
+
+        function interactUpgradePet(petKey) {
+            const info = PET_PARAMS[petKey];
+            const isCurrentlyActive = gameState.petType === petKey;
+            const currentPetLvl = isCurrentlyActive ? gameState.petLvl : 0;
+            const cost = Math.floor(info.cost * Math.pow(1.5, currentPetLvl));
+
+            if (gameState.gold >= cost) {
+                gameState.gold -= cost;
+
+                if (!isCurrentlyActive) {
+                    gameState.petType = petKey;
+                    gameState.petLvl = 1;
+                } else {
+                    gameState.petLvl++;
+                }
+
+                playSoundEffect('levelup');
+                showToast(`💖 [소환소] ${info.name}과(와) 동반 모험을 선언했습니다!`);
+
+                document.getElementById("companionPetContainer").classList.remove("hidden");
+
+                drawPetCompanion();
+                buildCompanionPetLab();
+                refreshStateVisuals();
+                saveLocalCache();
+            } else {
+                showToast("🪙 연구 지원 골드가 부족합니다.");
+            }
+        }
+
+        // ==========================================
+        // QUIZ, SKILLS & SPELLS
+        // ==========================================
+        function speakTargetWord() {
+            if (!gameState.wordsPool || gameState.wordsPool.length === 0) return;
+            const word = gameState.wordsPool[gameState.currentQuizIndex].word;
+            if ('speechSynthesis' in window) {
+                const utterance = new SpeechSynthesisUtterance(word);
+                utterance.lang = 'en-US';
+                utterance.rate = 0.85;
+                window.speechSynthesis.speak(utterance);
+            } else {
+                showToast("🔊 단어 발음 합성 기능이 이 장치에서 거부되었습니다.");
+            }
+        }
+
+        function generateQuizCard() {
+            if (!gameState.wordsPool || gameState.wordsPool.length === 0) {
+                document.getElementById("quizWordEng").innerText = "마법 성역의 단어가 고갈되었습니다";
+                return;
+            }
+
+            const current = gameState.wordsPool[gameState.currentQuizIndex];
+            document.getElementById("quizWordEng").innerText = current.word;
+
+            let choices = [current.meaning];
+            let listMeanings = [];
+
+            for (let gradeKey in MOCK_WORDS) {
+                MOCK_WORDS[gradeKey].forEach(v => {
+                    if (v.meaning !== current.meaning && !listMeanings.includes(v.meaning)) {
+                        listMeanings.push(v.meaning);
+                    }
+                });
+            }
+
+            listMeanings.sort(() => 0.5 - Math.random());
+            for (let i = 0; i < Math.min(3, listMeanings.length); i++) {
+                choices.push(listMeanings[i]);
+            }
+
+            choices.sort(() => 0.5 - Math.random());
+            gameState.currentQuizCorrectAnswer = choices.indexOf(current.meaning);
+
+            const buttons = document.getElementsByClassName("choice-btn");
+            for (let i = 0; i < buttons.length; i++) {
+                buttons[i].querySelector(".choice-text").innerText = choices[i];
+                buttons[i].className = "choice-btn p-3.5 bg-slate-950 hover:bg-indigo-950 border border-slate-800 hover:border-indigo-600 text-slate-300 hover:text-white font-extrabold rounded-xl text-center transition duration-150 flex items-center justify-center group";
+            }
+        }
+
+        function rollAndAcquireSkill(word, meaning) {
+            if (!gameState.skillsInventory) gameState.skillsInventory = [];
+
+            if (gameState.skillsInventory.some(s => s.word === word)) return;
+
+            const roll = Math.random();
+            let rolledGrade = "normal";
+
+            if (roll < 0.03) {
+                rolledGrade = "legendary";
+            } else if (roll < 0.15) {
+                rolledGrade = "hero";
+            } else if (roll < 0.40) {
+                rolledGrade = "rare";
+            }
+
+            const gradeInfo = SKILL_GRADES[rolledGrade];
+            const newSkill = {
+                id: 'skill_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+                word: word,
+                meaning: meaning,
+                grade: rolledGrade,
+                cooldownRemaining: 0,
+                maxCooldown: 30
+            };
+
+            gameState.skillsInventory.push(newSkill);
+            showToast(`✨ [${gradeInfo.name} 등급] 영단어 비기 스킬 획득: [${word.toUpperCase()}]!`);
+
+            buildSkillTabUI();
+            saveLocalCache();
+        }
+
+        function equipSkill(skillId) {
+            if (!gameState.equippedSkills) gameState.equippedSkills = [];
+
+            if (gameState.equippedSkills.includes(skillId)) {
+                showToast("⚠️ 이미 장착된 고대 마법 스킬입니다.");
+                return;
+            }
+
+            if (gameState.equippedSkills.length >= 4) {
+                showToast("⚠️ 장착 슬롯(최대 4개)이 가득 찼습니다! 기존 스킬을 해제하고 시도하세요.");
+                return;
+            }
+
+            gameState.equippedSkills.push(skillId);
+            showToast("🔮 스킬 장착 슬롯 배치가 완료되었습니다!");
+            buildSkillTabUI();
+            renderSkillsUI();
+            saveLocalCache();
+        }
+
+        function unequipSkill(skillId) {
+            if (!gameState.equippedSkills) return;
+            gameState.equippedSkills = gameState.equippedSkills.filter(id => id !== skillId);
+            showToast("🔮 스킬 장착이 해제되었습니다.");
+            buildSkillTabUI();
+            renderSkillsUI();
+            saveLocalCache();
+        }
+
+        function buildSkillTabUI() {
+            const eqGrid = document.getElementById("equippedSkillsGrid");
+            let eqHtml = "";
+
+            for (let i = 0; i < 4; i++) {
+                const id = gameState.equippedSkills[i];
+                if (id && gameState.skillsInventory) {
+                    const skill = gameState.skillsInventory.find(s => s.id === id);
+                    if (skill) {
+                        const gradeInfo = SKILL_GRADES[skill.grade] || SKILL_GRADES.normal;
+                        eqHtml += `
+                            <div class="border-2 ${gradeInfo.colorClass} rounded-xl p-2 text-center relative flex flex-col justify-between min-h-[75px] group">
+                                <button onclick="unequipSkill('${skill.id}')" class="absolute -top-1.5 -right-1.5 bg-red-600 hover:bg-red-700 text-white w-4.5 h-4.5 rounded-full flex items-center justify-center text-4xs transition opacity-0 group-hover:opacity-100 font-black shadow-sm">
+                                    ×
+                                </button>
+                                <div>
+                                    <span class="text-5xs block font-bold text-amber-400">${gradeInfo.name}</span>
+                                    <p class="text-3xs font-bold font-mono truncate text-white mt-0.5">${skill.word.toUpperCase()}</p>
+                                </div>
+                                <span class="text-5xs text-slate-400 truncate mt-1 block">${skill.meaning}</span>
+                            </div>
+                        `;
+                    } else {
+                        eqHtml += `<div class="border-2 border-dashed border-slate-800 rounded-xl p-2 text-center flex items-center justify-center min-h-[75px] text-5xs text-slate-600 font-bold">슬롯 비어있음</div>`;
+                    }
+                } else {
+                    eqHtml += `<div class="border-2 border-dashed border-slate-800 rounded-xl p-2 text-center flex items-center justify-center min-h-[75px] text-5xs text-slate-600 font-bold">슬롯 비어있음</div>`;
+                }
+            }
+            eqGrid.innerHTML = eqHtml;
+
+            const invGrid = document.getElementById("skillsInventoryGrid");
+            if (!gameState.skillsInventory || gameState.skillsInventory.length === 0) {
+                invGrid.innerHTML = `<p class="text-5xs text-slate-500 text-center py-8 col-span-2">아직 정복하여 흡수한 고대 비기가 없습니다. 퀴즈를 풀어보세요!</p>`;
+                return;
+            }
+
+            let invHtml = "";
+            gameState.skillsInventory.forEach(skill => {
+                const isEquipped = gameState.equippedSkills.includes(skill.id);
+                const gradeInfo = SKILL_GRADES[skill.grade] || SKILL_GRADES.normal;
+
+                invHtml += `
+                    <div class="border-2 ${gradeInfo.colorClass} bg-slate-900 rounded-xl p-2.5 flex items-center justify-between text-left">
+                        <div class="min-w-0 flex-grow pr-1.5">
+                            <div class="flex items-center gap-1.5">
+                                <span class="text-5xs font-black px-1.5 py-0.5 rounded ${getGradeBgClass(skill.grade)}">${gradeInfo.name}</span>
+                                <p class="text-2xs font-extrabold font-mono text-white truncate">${skill.word.toUpperCase()}</p>
+                            </div>
+                            <p class="text-4xs text-slate-400 truncate mt-1">${skill.meaning} (피해 배율 ×${gradeInfo.multiplier}배)</p>
+                        </div>
+                        <button onclick="${isEquipped ? `unequipSkill('${skill.id}')` : `equipSkill('${skill.id}')`}" class="flex-shrink-0 text-5xs font-extrabold px-2 py-1.5 rounded-lg transition ${isEquipped ? 'bg-red-950/60 hover:bg-red-900 text-red-400 border border-red-900/40' : 'bg-indigo-600 hover:bg-indigo-700 text-white shadow'}">
+                            ${isEquipped ? '해제' : '장착'}
+                        </button>
+                    </div>
+                `;
+            });
+            invGrid.innerHTML = invHtml;
+        }
+
+        function getGradeBgClass(grade) {
+            if (grade === 'legendary') return "bg-amber-500 text-amber-950";
+            if (grade === 'hero') return "bg-purple-600 text-white";
+            if (grade === 'rare') return "bg-blue-600 text-white";
+            return "bg-slate-700 text-slate-200";
+        }
+
+        function renderSkillsUI() {
+            const container = document.getElementById("skillsContainer");
+            if (!container) return;
+
+            if (!gameState.equippedSkills || gameState.equippedSkills.length === 0) {
+                container.innerHTML = `<p class="text-4xs text-slate-500 text-center py-4 col-span-2">장착된 마법 비기가 없습니다. [스킬] 연구소에서 마법을 선택해 장착하세요!</p>`;
+                return;
+            }
+
+            let html = "";
+            gameState.equippedSkills.forEach((id) => {
+                if (!gameState.skillsInventory) return;
+                const skill = gameState.skillsInventory.find(s => s.id === id);
+                if (skill) {
+                    const gradeInfo = SKILL_GRADES[skill.grade] || SKILL_GRADES.normal;
+                    const isOnCooldown = skill.cooldownRemaining > 0;
+                    const pct = isOnCooldown ? Math.round((skill.cooldownRemaining / skill.maxCooldown) * 100) : 0;
+
+                    html += `
+                        <button onclick="castWordSkill('${skill.id}')" ${isOnCooldown ? 'disabled' : ''} class="relative overflow-hidden p-2.5 ${gradeInfo.colorClass} border-2 text-left rounded-xl transition duration-150 flex flex-col justify-between h-14 group">
+                            ${isOnCooldown ? `<div class="absolute bottom-0 left-0 h-1 bg-red-500 transition-all" style="width: ${100 - pct}%"></div>` : ''}
+                            
+                            <div class="flex justify-between items-center w-full z-10">
+                                <span class="text-2xs font-extrabold font-mono tracking-wider">${skill.word.toUpperCase()}</span>
+                                <span class="text-4xs ${isOnCooldown ? 'text-red-400 font-bold' : 'text-emerald-400 font-extrabold'}">
+                                    ${isOnCooldown ? `${Math.ceil(skill.cooldownRemaining)}s` : `${gradeInfo.name}`}
+                                </span>
+                            </div>
+                            <span class="text-3xs font-bold truncate w-full z-10 opacity-90">${skill.meaning}</span>
+                        </button>
+                    `;
+                }
+            });
+
+            const emptySlots = 4 - gameState.equippedSkills.length;
+            for (let i = 0; i < emptySlots; i++) {
+                html += `
+                    <div class="border border-dashed border-slate-800 rounded-xl flex items-center justify-center h-14 text-4xs text-slate-600 font-bold bg-slate-950/20">
+                        비어있음 (스킬 장착 필요)
+                    </div>
+                `;
+            }
+
+            container.innerHTML = html;
+        }
+
+        function castWordSkill(skillId) {
+            if (!gameState.skillsInventory) return;
+            const skill = gameState.skillsInventory.find(s => s.id === skillId);
+            if (!skill || skill.cooldownRemaining > 0) return;
+
+            const gradeInfo = SKILL_GRADES[skill.grade] || SKILL_GRADES.normal;
+
+            const skillDmg = calculateClickAttackPower() * gradeInfo.multiplier;
+            processCombatDamage(skillDmg);
+            playSoundEffect('levelup');
+
+            const arena = document.getElementById("battleArena");
+            const rect = arena.getBoundingClientRect();
+            spawnDamageFloatingText(rect.width / 2 + (Math.random() * 40 - 20), rect.height / 3, `💥 [${gradeInfo.name}] ${skill.word.toUpperCase()}: -${skillDmg} DMG!`);
+
+            const mContainer = document.getElementById("monsterContainer");
+            mContainer.classList.add("animate-shake");
+            setTimeout(() => { mContainer.classList.remove("animate-shake"); }, 150);
+
+            skill.cooldownRemaining = skill.maxCooldown;
+            renderSkillsUI();
+            buildSkillTabUI();
+            saveLocalCache();
+        }
+
+        function evaluateAnswer(index) {
+            gameState.totalQuizTries++;
+            const buttons = document.getElementsByClassName("choice-btn");
+            const current = gameState.wordsPool[gameState.currentQuizIndex];
+
+            if (index === gameState.currentQuizCorrectAnswer) {
+                playSoundEffect('correct');
+                buttons[index].className = "choice-btn p-3.5 bg-green-950/80 border-2 border-green-500 text-white font-extrabold rounded-xl text-center transition flex items-center justify-center";
+                gameState.totalQuizCorrect++;
+
+                const baseReward = 200 * gameState.grade;
+                let petMultiplier = 1.0;
+
+                if (gameState.petType !== "none" && gameState.petLvl > 0) {
+                    petMultiplier += PET_PARAMS[gameState.petType].bonus * gameState.petLvl;
+                }
+                const reward = Math.floor(baseReward * petMultiplier);
+
+                gameState.gold += reward;
+
+                const arena = document.getElementById("battleArena");
+                spawnDamageFloatingText(arena.getBoundingClientRect().width / 2, arena.getBoundingClientRect().height / 2, `✨ CRITICAL IMPACT!`);
+
+                if (Math.random() < 0.4) {
+                    rollAndAcquireSkill(current.word, current.meaning);
+                }
+
+                gameState.currentQuizIndex = (gameState.currentQuizIndex + 1) % gameState.wordsPool.length;
+
+                const spellDmg = calculateClickAttackPower() * 12;
+                processCombatDamage(spellDmg);
+
+                showToast(`🔥 단어 비기 해독 성공! 물리 타격 피해(-${spellDmg})와 학습 금화 +${reward}G를 획득했습니다!`);
+
+                setTimeout(() => {
+                    generateQuizCard();
+                    populateMasteredVocabulary();
+                    refreshStateVisuals();
+                }, 1000);
+
+            } else {
+                playSoundEffect('incorrect');
+                buttons[index].className = "choice-btn p-3.5 bg-red-950/80 border-2 border-red-500 text-white font-extrabold rounded-xl text-center transition flex items-center justify-center";
+                showToast("❌ 보호 마법진 가해 실패! 몬스터가 교란 신호를 파악했습니다.");
+            }
+            saveLocalCache();
+        }
+
+        function populateMasteredVocabulary() {
+            const listDiv = document.getElementById("masteredVocabularyCatalog");
+            const count = gameState.totalQuizCorrect;
+
+            if (count === 0) {
+                listDiv.innerHTML = `<p class="text-xs text-slate-500 text-center py-10">아직 학습을 정복한 영단어 목록이 비어 있습니다.</p>`;
+                return;
+            }
+
+            let html = `<div class="grid grid-cols-2 gap-2">`;
+            const maxCap = Math.min(count, gameState.wordsPool.length);
+            for (let i = 0; i < maxCap; i++) {
+                const item = gameState.wordsPool[i];
+                if (item) {
+                    html += `
+                        <div class="bg-slate-900 p-2.5 rounded-xl border border-slate-800 flex items-center justify-between text-2xs">
+                            <div>
+                                <p class="font-extrabold text-indigo-400 font-mono">${item.word}</p>
+                                <p class="text-slate-400">${item.meaning}</p>
+                            </div>
+                            <span class="text-5xs bg-emerald-950 text-emerald-400 border border-emerald-900 font-bold px-1.5 py-0.5 rounded-full">완료</span>
+                        </div>
+                    `;
+                }
+            }
+            html += `</div>`;
+            listDiv.innerHTML = html;
+        }
+
+        // ==========================================
+        // STAGE BOSS SYSTEM
+        // ==========================================
+        function startBossBattle() {
+            if (isBossBattleActive) return;
+
+            isBossBattleActive = true;
+            bossTimeRemaining = 30.0;
+
+            showToast("🚨 [WARN] 가공할 학구열의 보스 몬스터가 출현했습니다! 공격 시작!");
+            playSoundEffect('levelup');
+
+            document.getElementById("bossBattleTimerHeader").classList.remove("hidden");
+            document.getElementById("bossTriggerBtn").classList.add("hidden");
+
+            respawnActiveMonster();
+
+            if (bossTimerInterval) clearInterval(bossTimerInterval);
+
+            bossTimerInterval = setInterval(() => {
+                bossTimeRemaining -= 0.1;
+                if (bossTimeRemaining <= 0) {
+                    failBossBattle();
+                } else {
+                    const pct = (bossTimeRemaining / 30.0) * 100;
+                    document.getElementById("bossTimerBar").style.width = `${pct}%`;
+                    document.getElementById("bossTimeLimitCount").innerText = `${bossTimeRemaining.toFixed(1)}초`;
+                }
+            }, 100);
+        }
+
+        function failBossBattle() {
+            clearInterval(bossTimerInterval);
+            isBossBattleActive = false;
+
+            document.getElementById("bossBattleTimerHeader").classList.add("hidden");
+
+            showToast("⚠️ 제한 시간이 지났습니다! 보스가 물러갑니다. 훈련을 더 마치고 오세요!");
+
+            respawnActiveMonster();
+            refreshStateVisuals();
+        }
+
+        function concludeBossSuccess() {
+            clearInterval(bossTimerInterval);
+            isBossBattleActive = false;
+
+            document.getElementById("bossBattleTimerHeader").classList.add("hidden");
+
+            gameState.stage++;
+            gameState.progress = 0;
+
+            showToast(`🏆 STAGE CLEAR! 용사는 스테이지 ${gameState.stage}로 승단 도약했습니다!`);
+
+            respawnActiveMonster();
+            refreshStateVisuals();
+        }
+
+        function refreshStateVisuals() {
+            document.getElementById("goldCount").innerText = Math.floor(gameState.gold).toLocaleString();
+            document.getElementById("dpsCount").innerText = calculateDPSPower();
+            document.getElementById("clickPowerCount").innerText = calculateClickAttackPower();
+            document.getElementById("displayStageNum").innerText = `STAGE ${gameState.stage}-${gameState.progress + 1}`;
+
+            const curProg = gameState.progress;
+            const progressRatio = Math.min(100, (curProg / BOSS_UNLOCK_LIMIT) * 100);
+
+            document.getElementById("bossProgressBar").style.width = `${progressRatio}%`;
+            document.getElementById("bossUnlockRatio").innerText = `${curProg} / ${BOSS_UNLOCK_LIMIT}`;
+
+            if (curProg >= BOSS_UNLOCK_LIMIT && !isBossBattleActive) {
+                document.getElementById("bossTriggerBtn").classList.remove("hidden");
+                document.getElementById("bossTriggerBtn").classList.add("flex");
+            } else {
+                document.getElementById("bossTriggerBtn").classList.add("hidden");
+            }
+
+            document.getElementById("statCorrectCount").innerText = gameState.totalQuizCorrect;
+            document.getElementById("statIncorrectCount").innerText = gameState.totalQuizTries - gameState.totalQuizCorrect;
+
+            const ratio = gameState.totalQuizTries > 0
+                ? Math.round((gameState.totalQuizCorrect / gameState.totalQuizTries) * 100)
+                : 0;
+            document.getElementById("statSuccessRatio").innerText = `${ratio}%`;
+            document.getElementById("masteredTotalText").innerText = gameState.totalQuizCorrect;
+        }
+
+        // ==========================================
+        // DATA SYNC & STORAGE
+        // ==========================================
+        function saveLocalCache() {
+            gameState.lastSaved = Date.now();
+            const cacheKey = `vocahero_${gameState.grade}_${gameState.classNum}_${gameState.studentNum}_${gameState.name}`;
+            localStorage.setItem(cacheKey, JSON.stringify(gameState));
+        }
+
+        function saveSessionToCloud() {
+            showToast("⏳ 스프레드시트에 영웅 데이터를 보존하는 중...");
+            saveLocalCache();
+
+            const savedUrl = getGasUrl();
+
+            if (isGoogleScriptActive || (savedUrl && savedUrl.trim() !== "")) {
+                runGas(
+                    "saveStudentProgress",
+                    [
+                        gameState.grade,
+                        gameState.classNum,
+                        gameState.studentNum,
+                        gameState.name,
+                        gameState.gold,
+                        gameState.avatarType,
+                        gameState.helmetLvl,
+                        gameState.armorLvl,
+                        gameState.weaponLvl,
+                        gameState.shieldLvl,
+                        gameState.shoesLvl,
+                        gameState.petType,
+                        gameState.petLvl,
+                        gameState.stage,
+                        gameState.progress,
+                        gameState.skillsInventory,
+                        gameState.equippedSkills
+                    ],
+                    function (response) {
+                        if (response) {
+                            showToast("☁️ 구글 원격 저장소에 완벽 동기화되었습니다!");
+                        } else {
+                            showToast("⚠️ 스프레드시트 기록 실패. 세션 캐시를 사용합니다.");
+                        }
+                    },
+                    function () {
+                        showToast("❌ 구글 서비스 응답 지연. 로컬 브라우저에 임시 정착됩니다.");
+                    }
+                );
+            } else {
+                setTimeout(() => {
+                    showToast("💾 [가상 동기화] 로컬 캐시 스토리지에 세이브 완료!");
+                }, 800);
+            }
+        }
+
+        function resetFullSession() {
+            if (confirm("정말로 캐릭터 상태와 보물을 완전히 지우고 처음부터 출발하시겠습니까?")) {
+                const cacheKey = `vocahero_${gameState.grade}_${gameState.classNum}_${gameState.studentNum}_${gameState.name}`;
+                localStorage.removeItem(cacheKey);
+
+                gameState.gold = 0;
+                gameState.helmetLvl = 1;
+                gameState.armorLvl = 1;
+                gameState.weaponLvl = 1;
+                gameState.shieldLvl = 1;
+                gameState.shoesLvl = 1;
+                gameState.petType = "none";
+                gameState.petLvl = 0;
+                gameState.stage = 1;
+                gameState.progress = 0;
+                gameState.totalQuizTries = 0;
+                gameState.totalQuizCorrect = 0;
+                gameState.skillsInventory = [];
+                gameState.equippedSkills = [];
+
+                saveLocalCache();
+                initGameEngine();
+                showToast("🧹 용사단이 기지를 완전히 비웠습니다.");
+            }
+        }
+
+        setInterval(() => {
+            if (gameState.name !== "방문자") {
+                saveSessionToCloud();
+            }
+        }, 20000);
+
+        function switchTab(tabId) {
+            document.getElementById("quizTab").classList.add("hidden");
+            document.getElementById("gearTab").classList.add("hidden");
+            document.getElementById("petTab").classList.add("hidden");
+            document.getElementById("skillTab").classList.add("hidden");
+            document.getElementById("statsTab").classList.add("hidden");
+
+            document.getElementById(tabId).classList.remove("hidden");
+
+            const tabButtons = ["quizTabBtn", "gearTabBtn", "petTabBtn", "skillTabBtn", "statsTabBtn"];
+            tabButtons.forEach(btnId => {
+                const btn = document.getElementById(btnId);
+                btn.className = "py-2.5 text-center rounded-xl font-bold transition-all text-xs text-slate-400 hover:bg-slate-800 flex items-center justify-center gap-1";
+            });
+
+            const activeBtn = document.getElementById(`${tabId}Btn`);
+            activeBtn.className = "py-2.5 text-center rounded-xl font-bold transition-all text-xs flex items-center justify-center gap-1 bg-amber-500 text-slate-950 shadow-lg";
+
+            if (tabId === 'skillTab') {
+                buildSkillTabUI();
+            }
+        }
+
+        function openModal(modalId) {
+            const modal = document.getElementById(modalId);
+            modal.classList.remove("hidden");
+            modal.classList.add("flex");
+
+            // 교사용 창을 열었을 때 현재 저장된 API URL 세팅
+            if (modalId === 'teacherModal') {
+                const savedUrl = getGasUrl();
+                if (savedUrl) {
+                    document.getElementById("apiEndpointInput").value = savedUrl;
+                }
+            }
+        }
+
+        function closeModal(modalId) {
+            const modal = document.getElementById(modalId);
+            modal.classList.add("hidden");
+            modal.classList.remove("flex");
+        }
+
+        function showToast(message) {
+            const toast = document.getElementById("toastMessage");
+            document.getElementById("toastText").innerText = message;
+            toast.classList.remove("opacity-0", "pointer-events-none");
+            toast.classList.add("opacity-100");
+
+            setTimeout(() => {
+                toast.classList.remove("opacity-100");
+                toast.classList.add("opacity-0", "pointer-events-none");
+            }, 3000);
+        }
+
+        function copyAppsScriptCode() {
+            const codeBox = document.getElementById("appsScriptCode");
+            codeBox.select();
+            document.execCommand('copy');
+            showToast("📋 구글 Apps Script 소스 코드가 완벽하게 복사되었습니다!");
+        }
+
+        window.onload = function () {
+            lucide.createIcons();
+            checkConnectionState();
+            openModal("loginModal");
+        };
+    </script>
+</body>
+
+</html>
